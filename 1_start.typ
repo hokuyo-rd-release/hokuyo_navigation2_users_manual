@@ -128,6 +128,7 @@ WebSocket Proxy server started at ws://0.0.0.0:5050/ws
     [ソースの入手先（ブランチ）], [`release`], [`jazzy`],
     [対応ブラウザ], table.cell(colspan: 2)[Google Chrome、Microsoft Edge など Chromium 系ブラウザを推奨],
     [対象ソフトウェアバージョン], table.cell(colspan: 2)[`hokuyo_navigation2` 1.0.0],
+    [本書のドキュメントバージョン], table.cell(colspan: 2)[1.0.1],
   ),
   caption: [動作環境],
 ) <tab-environment>
