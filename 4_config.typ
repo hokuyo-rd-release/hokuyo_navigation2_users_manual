@@ -469,13 +469,13 @@ wp_save_distance: 4.0
 #console(title: "p2o マッピング開始直後の端末（実行例）")[```
 hokuyo_slam (run_p2o) のバイナリを検索しています...
 hokuyo_slam のバイナリディレクトリが見つかりました: .../hokuyo_slam_ros2/build
-rosbag folder: .../rosbag/2026-08-07-14-27-kato-support exists.
+rosbag folder: .../rosbag/2026-08-07-14-27-demo-site exists.
 current dir: .../hokuyo_navigation2/hokuyo_navigation2
 rosbag dir: .../hokuyo_navigation2/hokuyo_navigation2/rosbag
-ouput directory_name (Map Name): kato_support
-rosbag file:  2026-08-07-14-27-kato-support
+ouput directory_name (Map Name): demo_site
+rosbag file:  2026-08-07-14-27-demo-site
 PCD Output Directory: .../hokuyo_navigation2/map
-Flag File Name: kato_support.P2O_DONE
+Flag File Name: demo_site.P2O_DONE
 All args are checked.
 Loading config from: .../config/hokuyo_slam_topics_cfg.csv
 gnss_topic: /fix

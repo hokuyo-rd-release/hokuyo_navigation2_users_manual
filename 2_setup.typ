@@ -22,24 +22,37 @@
 
 == 構成を選ぶ <subsec-setup-distro>
 
-本ソフトウェアは、@tab-setup-distro に示す 2 つの構成に対応しています。
-#tsuyo[どちらか一方を選び、本章では最後までその構成の手順だけをたどってください。]
-2 つの手順を混ぜると、パッケージ名が食い違ってビルドに失敗します。
+本ソフトウェアは、@tab-setup-distro に示す 3 つの構成に対応しています。
+#tsuyo[いずれか 1 つを選び、本章では最後までその構成の手順だけをたどってください。]
+複数の手順を混ぜると、パッケージ名が食い違ってビルドに失敗します。
 
 #figure(
-  stable(
-    columns: (auto, 1fr, 1fr),
-    [*項目*], [*構成A*], [*構成B*],
+  text(size: 8.5pt)[#stable(
+    columns: (auto, 1fr, 1fr, 1fr),
+    [*項目*], [*構成A*], [*構成B*], [*構成C（Docker）*],
     [OS], [`Ubuntu 22.04 LTS`], [`Ubuntu 24.04 LTS`],
-    [ROS 2], [`Humble Hawksbill`], [`Jazzy Jalisco`],
-    [Python], [3.10], [3.12],
-    [取得するブランチ], [`release`（既定）], [`jazzy`],
-    [apt パッケージの接頭辞], [`ros-humble-…`], [`ros-jazzy-…`],
-    [`pip3` の追加オプション], [不要], [`--user --break-system-packages` が必須],
-    [こんな方に], [既存の運用に合わせたい], [新規に導入する],
-  ),
-  caption: [対応する 2 つの構成],
+    [任意#footnote[Docker が動けば OS は問いません。動作確認済みは Ubuntu 22.04 LTS / Ubuntu 24.04 LTS / WSL2 です。]（コンテナ内は 22.04）],
+    [ROS 2], [`Humble Hawksbill`], [`Jazzy Jalisco`], [`Humble`（イメージに同梱）],
+    [Python], [3.10], [3.12], [3.10（イメージに同梱）],
+    [取得するブランチ], [`release`（既定）], [`jazzy`], [`release`（イメージ内で取得）],
+    [apt パッケージの接頭辞], [`ros-humble-…`], [`ros-jazzy-…`], [導入不要],
+    [`pip3` の追加オプション], [不要], [`--user --break-system-packages` が必須], [導入不要],
+    [#tsuyo[実施する節]], [3.2 〜 3.9], [3.2 〜 3.9], [#tsuyo[3.3 と 3.10 のみ]],
+    [こんな方に], [既存の運用に合わせたい], [新規に導入する], [環境構築を省きたい・まず試したい],
+  )],
+  caption: [対応する 3 つの構成],
 ) <tab-setup-distro>
+
+#note[
+  #tsuyo[構成C（Docker）を選んだ方は、3.2 や 3.4 〜 3.9 を実施する必要はありません。]
+  ROS 2 の導入からビルドまでが済んだコンテナを使う方法だからです。
+  ソースコードの取得（@subsec-setup-clone）だけは、
+  イメージを作るためのファイルを手元に置く目的で必要です。
+  手順は @subsec-setup-docker にまとめています。
+
+  なお、構成C のコンテナの中身は#tsuyo[構成A（Humble）と同じ]です。
+  Jazzy のイメージは用意されていません。
+]
 
 #note[
   すでに ROS 2 が入っているパソコンでは、次のコマンドでどちらの構成かを確認できます。
@@ -59,6 +72,12 @@ echo $ROS_DISTRO     # humble または jazzy
 ]
 
 == ROS 2 のインストール <subsec-setup-ros2>
+
+#note[
+  #tsuyo[ここから @subsec-setup-verify までは、構成A・構成B の方の手順です。]
+  構成C（Docker）を選んだ方は、@subsec-setup-clone（ソースコードの取得）だけを実施し、
+  @subsec-setup-docker へ進んでください。
+]
 
 === リポジトリの登録
 
@@ -599,11 +618,20 @@ python3 -c "import open3d, scipy, numpy, pyproj, transforms3d; print('OK')"
   `OK` と表示されれば成功です。@err-py-module も参照してください。
 ])
 
-== Docker でのセットアップ <subsec-setup-docker>
+== Docker でのセットアップ（構成C の場合） <subsec-setup-docker>
+
+#note[
+  #tsuyo[この節は、構成C（Docker）を選んだ方だけが実施します。]
+  構成A・構成B を選んだ方は、ここを飛ばして @subsec-setup-userdriver へ進んでください。
+]
 
 ビルド済みの環境をそのまま使いたい場合は、Docker イメージを利用できます。
+ROS 2 の導入（@subsec-setup-ros2）から
+ワークスペースのビルド（@subsec-setup-build）までが
+#tsuyo[イメージの中で済んでいる]ため、これらの節は実施不要です。
 
 / 動作確認済み環境: Ubuntu 22.04 LTS / Ubuntu 24.04 LTS / WSL2
+/ コンテナ内の ROS 2: `Humble`（構成A 相当）
 
 === Docker の導入
 
@@ -732,11 +760,13 @@ launch_motor_driver() {
 ) <fig-userdriver-swap>
 
 #note[
-  この方法では、`icart_mini_driver_ros2` を#tsuyo[アンインストールせずに残しておきます]。
-  #path[urdf/arno.xacro] に書かれたロボットの寸法（`base_link` から見た
-  LiDAR・GNSS・カメラの取り付け位置）は `robot_state_publisher` が配信しており、
-  #tsuyo[これが無いとセンサの位置が分からなくなる]ためです。
-  差し替えるのは、実際にモータを回すノードだけです。
+  残す `robot_state_publisher` と `joint_state_publisher` は、
+  #tsuyo[ROS 2 の標準パッケージ]です。`icart_mini_driver` とは別物で、
+  これらが配信するロボットの寸法（`base_link` から見た LiDAR・GNSS・カメラの
+  取り付け位置）も、`hokuyo_navigation2` 側の #path[urdf/arno.xacro] に書かれています。
+
+  したがって #tsuyo[`icart_mini_driver_ros2` はアンインストールして構いません]。
+  その場合は、次の @subsubsec-setup-userdriver-uninstall も実施してください。
 ]
 
 ==== 手順
@@ -794,6 +824,31 @@ source install/setup.bash
 #tip[
   起動ファイル（`.xml`）だけを変更した場合、`--symlink-install` を付けてビルドしてあれば
   #tsuyo[次回以降はビルドし直さなくても反映されます]。
+]
+
+==== `icart_mini_driver` をアンインストールする場合 <subsubsec-setup-userdriver-uninstall>
+
+サンプルのモータドライバが不要であれば、削除して構いません。
+ただし、その場合は起動ファイルの#tsuyo[冒頭にある
+`icart_mini_driver_pkg_path` の定義もコメントアウト]してください。
+
+#terminal[#text(size: 7.5pt)[
+```xml
+  <arg name="hokuyo_navigation_pkg_path" default="$(find-pkg-share hokuyo_navigation2)"/>
+  <!-- <arg name="icart_mini_driver_pkg_path" default="$(find-pkg-share icart_mini_driver)"/> -->
+  <arg name="urdf_path" default="$(var hokuyo_navigation_pkg_path)/urdf/arno.xacro"/>
+```
+]]
+
+#warn[
+  #tsuyo[この行を消し忘れると、起動ファイル全体が読み込めずに失敗します。]
+  `$(find-pkg-share ...)` は、その引数を使っていなくても#tsuyo[読み込み時に評価される]ためです。
+  パッケージを削除したあとにコメントアウトを忘れると、次のエラーで止まります。
+
+  #console(title: "コメントアウトし忘れたときの端末")[```
+[ERROR] [launch]: Caught exception in launch (see debug for traceback):
+"package 'icart_mini_driver' not found, searching: [...]"
+```]
 ]
 
 === TF を二重に出さないようにする <subsubsec-setup-userdriver-tf>

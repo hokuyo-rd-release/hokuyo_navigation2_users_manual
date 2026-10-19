@@ -35,7 +35,8 @@
 
     [`single_map_gnss`],
     [1 つの地図の中を走る。#tsuyo[空が開けた屋外]で、
-     RTK-GNSS が安定して受信できる場所],
+     RTK-GNSS が安定して受信できる場所。\
+     #tsuyo[p2o の GNSS 補正モードで作った地図でのみ使えます]],
     [RSF が GNSS と LIO を自動で切り替えて出す位置を使う],
 
     [`multi_map`],
@@ -51,6 +52,49 @@
   `gnss` は「衛星で自分の位置を知る」方式です。\
   屋内では衛星の電波が届かないので `loc`、
   広い屋外では地図に特徴が少なく見比べにくいので `gnss`、と覚えておけば大きく外しません。
+]
+
+#danger[
+  #tsuyo[`single_map_gnss` は、p2o の GNSS 補正モードで作った地図でしか正しく動きません。]
+
+  GNSS モードは、地図を作ったときの#tsuyo[緯度・経度の原点]を使って、
+  衛星で測った位置を地図の座標に変換します。この原点は地図ごとに
+  #path[data/\<地図名\>/init_lat_lon_alt.txt] に保存されており、
+  #tsuyo[GNSS 補正モードで地図を作ったときにだけ、実測値が書き込まれます]。
+
+  @tab-nav-gnss-maps のとおり、それ以外の作り方をした地図には
+  #tsuyo[仮の値（北緯 35 度・東経 135 度付近）]が入ります。
+  この地図で `single_map_gnss` を実行しても#tsuyo[エラーは出ませんが]、
+  ロボットは地図上のまったく違う場所にいると判断し、
+  #tsuyo[意図しない方向へ走り出します。]
+]
+
+#figure(
+  stable(
+    columns: (auto, auto, 1fr),
+    [*地図の作り方*], [*緯度・経度の原点*], [*`single_map_gnss` で使えるか*],
+    [p2o ＋ GNSS 補正モード], [実測値], [#tsuyo[使えます]],
+    [p2o ＋ IMU 補正モード（`gravity`）], [仮の値], [#tsuyo[使えません]],
+    [`lio_raw`], [仮の値], [#tsuyo[使えません]],
+  ),
+  caption: [走行モードと地図の作り方の対応],
+) <tab-nav-gnss-maps>
+
+#tip[
+  手元の地図が GNSS 走行に使えるかは、原点のファイルを見れば分かります。
+  #tsuyo[`35.0,135.0,40.0` と表示されたら仮の値]で、GNSS 走行には使えません。
+
+  #terminal[```bash
+cat ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/data/<地図名>/init_lat_lon_alt.txt
+```]
+
+  #console(title: "GNSS 補正モードで作った地図の例")[```
+34.73015...,135.50123...,41.2...
+```]
+
+  使えない地図で GNSS 走行したい場合は、
+  #tsuyo[同じ rosbag から p2o の GNSS 補正モードで作り直してください]（@sec-mapping）。
+  ただし、その rosbag に精度の良い GNSS が記録されている必要があります。
 ]
 
 #note[

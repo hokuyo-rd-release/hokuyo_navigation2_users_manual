@@ -5,11 +5,19 @@
 本章では、`hokuyo_navigation2` がどのようなソフトウェアの集まりでできているか、
 また、地図作成から自律走行までの作業がどのような順序で進むかを説明します。
 
-#plain[
-  この章は「読まなくても操作はできる」章です。
-  ただし、@sec-trouble のトラブルシューティングでは
-  「どのプログラムが止まっているのか」を切り分けるために本章の用語を使います。
-  エラーが出て困ったときに読み返せるよう、目印を付けておくことをおすすめします。
+#tip[
+  #tsuyo[操作を始める前に、この章に目を通しておくことをおすすめします。]
+
+  本書の後半、とくに @sec-trouble のトラブルシューティングでは、
+  #tsuyo[「操作層」「制御・統合層」]といった層の呼び名や、
+  `simple_fastlio_localization`、`waypoint_manager` などの
+  #tsuyo[プログラムの名前]をそのまま使って説明しています。
+  これらを先に見ておくと、エラーが出たときに
+  #tsuyo[「どこが止まっているのか」]をすぐに切り分けられます。
+
+  すべてを覚える必要はありません。
+  @tab-layers の 4 つの層と @tab-repos の名前を#tsuyo[眺めておくだけで十分]です。
+  読み終わったら、ページに目印を付けておいてください。
 ]
 
 == システムの全体像 <subsec-overview>
@@ -262,23 +270,30 @@ ROS 2 では、「どの位置がどの基準から見た位置か」を #tsuyo[
 
 #figure(
   grid(
-    columns: (1fr, 1fr),
-    gutter: 10pt,
+    columns: 1,
+    row-gutter: 14pt,
     [#figure(
-      image("img/frames_loc_ok.png", width: 100%),
+      image("img/frames_loc_ok_crop.png", width: 100%),
       caption: [LIO モードで正常なとき。`map` → `odom` → `base_link` がつながっている],
     ) <sub-frames-ok>],
     [#figure(
-      image("img/frames_gnss_switch.png", width: 100%),
+      image("img/frames_gnss_switch_crop.png", width: 46%),
       caption: [GNSS 切り替えモードのとき。`map` → `base_link` が直接つながる],
     ) <sub-frames-gnss>],
   ),
   caption: [走行モードごとの TF 構成],
 ) <im-frames>
 
+#note[
+  上の図は `rqt_tf_tree` の画面から、#tsuyo[判断に必要な部分だけを切り出した]ものです。
+  実際の画面では、`base_link` の下に `yvt`、`gnss`、`camera` などの
+  センサのフレームがさらに枝分かれして表示されます。
+  確認するときは、#tsuyo[`map` から下へ線がつながっているか]だけを見てください。
+]
+
 #figure(
-  image("img/frames_loc_ng.png", width: 62%),
-  caption: [自己位置推定に失敗しているとき。`map` が他とつながっておらず、木が分断されている],
+  image("img/frames_loc_ng_crop.png", width: 100%),
+  caption: [自己位置推定に失敗しているとき。`map` がどこにも無く、木が 2 つに分断されている],
 ) <im-frames-ng>
 
 #tip[

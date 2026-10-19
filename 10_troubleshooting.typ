@@ -10,6 +10,13 @@
 エラーには `E-xxx` の番号が付いています。
 他の章から「@err-map-name を参照」のように案内されている場合は、その番号を探してください。
 
+#note[
+  各エラーの「原因」欄には、#tsuyo[その症状でもっとも多い原因]を記載しています。
+  環境によっては別の原因のこともあるため、
+  #tsuyo[対処を試しても直らない場合は、思い込まずに次の候補を確認してください。]
+  それでも解決しない場合は @subsec-trouble-report の情報をそろえてご連絡ください。
+]
+
 == 困ったときの進め方 <subsec-trouble-flow>
 
 やみくもに再起動するより、次の順序で切り分けたほうが早く解決します。
@@ -1057,7 +1064,7 @@ python3 -c "import rosbag2_py; print('OK')"
   ],
   fix: [
     + 一覧では、#tsuyo[日付から始まるフォルダ名]
-      （例: `2026-08-07-14-27-kato-support`）を選んでください。
+      （例: `2026-08-07-14-27-demo-site`）を選んでください。
       その中の `..._0.mcap` は選びません。
     + フォルダの中身が正しいか確認します。
       `metadata.yaml` と `..._0.mcap`（または `.db3`）が必要です。
@@ -2309,7 +2316,7 @@ wp_save_distance,4.0
     #console(title: "マッピングの端末")[```
 run_p2o
 data/<地図名>/output.p2o: 0.416556s
-Found MCAP files: ['.../2026-08-07-14-27-kato-support_0.mcap']
+Found MCAP files: ['.../2026-08-07-14-27-demo-site_0.mcap']
 Topic '/wrong/cloud' not found in bag file.
 Warning: Skipping malformed log line: 	2.8702101437 -1.5885832626 2.1697989125 ...
 Warning: Skipping malformed log line: 	2.8715476592 -1.5822422395 2.1695191701 ...
@@ -2358,7 +2365,7 @@ p2o_from_rosbag
 error status: 0
 run_p2o
 can't open file: data/<地図名>/center_utm.txt
-Found MCAP files: ['.../2026-08-07-14-27-kato-support_0.mcap']
+Found MCAP files: ['.../2026-08-07-14-27-demo-site_0.mcap']
 Traceback (most recent call last):
   File ".../src/extract_pcd_ros2.py", line 163, in extract_and_save_pointcloud_mcap
     with open(lio_edge_timestamps_path, "r") as f:
@@ -2408,8 +2415,8 @@ ls ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/data/<地図名>/
   ],
   shown: [
     #console(title: "マッピングの端末")[```
-Found ROS 2 bag file (prioritized): .../2026-08-07-14-27-kato-support_0.mcap
-Error (ROS 2): Topic '/wrong/fix' not found in '.../2026-08-07-14-27-kato-support_0.mcap'.
+Found ROS 2 bag file (prioritized): .../2026-08-07-14-27-demo-site_0.mcap
+Error (ROS 2): Topic '/wrong/fix' not found in '.../2026-08-07-14-27-demo-site_0.mcap'.
 cat: gnss_log/<地図名>_gnss_cov_0.01.csv: No such file or directory
 ```]
   ],
@@ -3363,7 +3370,7 @@ ros2 topic hz /rsf/lio_lidar_rate_odom
   cause: [
     経路をたどるノードが起動できずに落ちています。
     経路ファイルが見つからない、中身が壊れている、
-    または Nav2 が立ち上がっていないことが原因です。\
+    または Nav2 が立ち上がっていない、のいずれかの可能性があります。\
     このスクリプトは#tsuyo[成功するまで自動でやり直す]作りのため、
     原因を直さない限り繰り返し続けます。
   ],
@@ -3506,7 +3513,7 @@ Debug: bt_navigator state is 'unconfigured', action server ready: 0...
           [*落ちたプログラム*], [*参照先*],
           [`map_server`], [@err-mapserver-timeout],
           [`controller_server` / \ `planner_server` など],
-          [Nav2 の設定ファイル #path[config/nav2/] の記述ミスが原因です。
+          [Nav2 の設定ファイル #path[config/nav2/] の記述ミスの可能性があります。
            下の「設定値の誤りを見つける」を参照してください],
           [上記以外], [@subsec-trouble-report（端末の内容を添えて問い合わせ）],
         ),
@@ -4640,9 +4647,22 @@ ls -l scripts/start_server.sh
     [設定ファイル], [使用した地図作成コンフィグ（CSV）の内容],
     [再現性], [毎回起きるのか、たまに起きるのか],
     [ソフトウェア版数], [本書が対象とする版数（表紙に記載）],
+    [#tsuyo[rosbag]],
+    [#tsuyo[問題が起きたときの rosbag を、消さずに残しておいてください。]
+     お問い合わせ後のやり取りで、提供をお願いすることがあります],
   ),
   caption: [問い合わせ時に用意する情報],
 ) <tab-report-items>
+
+#danger[
+  #tsuyo[問題が起きたときの rosbag は、消さずに保管してください。]
+  センサの生データが残っていれば、お手元で再現できない現象でも
+  こちらで同じ処理を再実行して原因を調べられます。
+  #tsuyo[rosbag が無い場合、調査できることが大きく限られます。]
+
+  `rosbag/` フォルダの容量が不足している場合は、削除せず
+  別のディスクや USB メモリへ退避してください（@subsec-files-backup）。
+]
 
 #tip[
   自律走行の端末に流れた文字は、上へスクロールすれば残っています。

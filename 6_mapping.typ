@@ -12,7 +12,7 @@ p2oに関しては、さらに3つのサブモードがあり、GNSSの受信状
   rosbag をシリアライズして生データを解析するため高速に実行可能です。他のパラメータも地図作成コンフィグから設定可能です。詳細は、@sec-config と、@tab-bag-topics を参照して下さい。
   
   #text(size: 9pt)[
-  - GNSS補正モード： RTK-GNSSのROSトピック `sensor_msgs/NavSatFix` の内、地図作成コンフィグで設定したGNSSの共分散の閾値以下の高精度な緯度・経度・高度データを抽出し、地図を作成します。
+  - GNSS補正モード： #tsuyo[GNSSを使ってLIOを補正することで地図作成するモードです。] RTK-GNSSのROSトピック `sensor_msgs/NavSatFix` の内、地図作成コンフィグで設定したGNSSの共分散の閾値以下の高精度な緯度・経度・高度データだけを抽出し、それを拘束条件としてLIOの軌跡を最適化します。GNSSのデータだけで地図を作るわけではありません。
     デフォルトの地図作成モードです。使用するトピックは、@tab-bag-topics の地図作成コンフィグで指定された、 `nav_msgs/Odometry`, `sensor_msgs/PointCloud2, sensor_msgs/NavSatFix` の3種類です。地図作成コンフィグで `slam_mode` パラメータを `gravity` 以外の任意の文字列で設定した際に使用可能です。
   - IMU補正モード： IMUデータを用いてLIOを補正することで地図作成するモードです。 @sec-config で解説した地図作成コンフィグで `slam_mode` パラメータを `gravity` と設定することで使用可能です。
     使用するトピックは、@tab-bag-topics の `nav_msgs/Odometry, sensor_msgs/PointCloud2, sensor_msgs/Imu` の3種類です。
@@ -90,24 +90,24 @@ step 1: res=0.239873, convergence_score=0.614554 time=0.001492s
 step 2: res=2.28576, convergence_score=0.706754 time=0.004373s
 （中略：数百行の step が流れます）
 step 300: res=0.172192, convergence_score=0.881252 time=0.00087s
-data/kato_support/output.p2o: 0.407209s
+data/demo_site/output.p2o: 0.407209s
 Processing topic (mcap): /hokuyo3d/hokuyo_cloud2
 Saved 112 point cloud files (mcap).
   PointCloud Distance Filter: 1 m
   Waypoint Distance Filter: 4 m
 結合した点群: 14 枚 / 112 枚中 (合計 38196 点)
-PCDファイルを保存しました: kato_support_Acord.pcd
-Waypointファイルを保存しました: .../waypoints/kato_support.json
+PCDファイルを保存しました: demo_site_Acord.pcd
+Waypointファイルを保存しました: .../waypoints/demo_site.json
 点群の平行移動を開始します。
 点群の平行移動を終了しました。
-P2O SLAM completion flag created: .../map/kato_support.P2O_DONE
+P2O SLAM completion flag created: .../map/demo_site.P2O_DONE
 ```]
 
   #console(title: "lio_raw が正常に完了したときの端末（実行例）")[```
-LIO-RAW処理とPCDファイル抽出を開始します... (入力Bag: 2026-08-07-14-27-kato-support, 出力PCD: kato_support.pcd)
+LIO-RAW処理とPCDファイル抽出を開始します... (入力Bag: 2026-08-07-14-27-demo-site, 出力PCD: demo_site.pcd)
 Config: PCD=/hokuyo3d/hokuyo_cloud2, ODOM=/rsf/lio_imu_rate_odom, TF=/dummy_tf
 Config: Frames=yvt -> lio_odom
-Found MCAP file: .../rosbag/2026-08-07-14-27-kato-support/..._0.mcap
+Found MCAP file: .../rosbag/2026-08-07-14-27-demo-site/..._0.mcap
 Starting data processing...
   [Index 00000] Waypoint added at (-0.06, -0.01). Total: 1
   [Index 00255] Waypoint added at (3.97, -0.14). Total: 2
@@ -115,8 +115,8 @@ Starting data processing...
 
 --- Processing Finished ---
 Total points saved: 30021 points.
-✅ Saved map successfully to .../map/kato_support.pcd (Binary/Compressed format)
-✅ Waypoints saved successfully to .../waypoints/kato_support.json
+✅ Saved map successfully to .../map/demo_site.pcd (Binary/Compressed format)
+✅ Waypoints saved successfully to .../waypoints/demo_site.json
    Total waypoints: 3
 Building package hokuyo_navigation2 to include new map files...
 Summary: 1 package finished [0.59s]

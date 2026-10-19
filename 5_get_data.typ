@@ -314,14 +314,14 @@ TF アイコン（赤緑青の軸）をクリックすると、
   たとえば `Save to path` に
 
   #terminal[```text
-/home/hokuyo/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/rosbag/kato-support
+/home/hokuyo/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/rosbag/demo-site
 ```]
 
   と入力して、2026 年 8 月 7 日 14 時 27 分に記録を始めた場合、
   実際にできるフォルダは次の名前になります。
 
   #terminal[```text
-.../rosbag/2026-08-07-14-27-kato-support
+.../rosbag/2026-08-07-14-27-demo-site
 ```]
 
   マッピングのときに rosbag を選ぶ画面では、#tsuyo[この日時付きの名前]が並びます。
@@ -547,7 +547,7 @@ ros2 bag info ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/rosbag/<日�
 ```]
 
   #console(title: "記録できているときの表示例")[```
-Files:             2026-08-27-15-19-kato-support_0.mcap
+Files:             2026-08-27-15-19-demo-site_0.mcap
 Bag size:          23.7 MiB
 Storage id:        mcap
 Duration:          30.398083002s
