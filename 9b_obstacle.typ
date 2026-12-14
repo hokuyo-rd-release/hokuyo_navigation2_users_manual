@@ -202,6 +202,143 @@ Map Viewer では、地点の情報に個別設定の件数だけが表示され
   - 障害物がなくなるか、迂回の区間を抜けると、書き込んだ障害物は消えます。
 ]
 
+== センサの取り付け位置に合わせる <subsec-obs-mount>
+
+障害物の判定と、自律走行のいくつかのパラメータは、
+#tsuyo[RSF がロボットのどこに取り付けられているか]を前提にしています。
+同梱の設定は、サンプルのロボット（WizURG）に合わせた値です。
+#tsuyo[お使いのロボットで RSF の取り付け位置や車体の大きさが違う場合は、
+必ず URDF に RSF を取り込み、そのうえでパラメータを調整してください。]
+
+#plain[
+  `obstacle_monitor` は、RSF が見た点を「ロボットの基準点（`base_link`）から見た位置」に直してから、
+  床からの高さや、車体と重なっていないかを判断します。
+  この直し方の元になるのが URDF に書いた RSF の取り付け位置です。
+  ここがずれていると、#tsuyo[床を障害物と見なして止まったり、低い物を見逃したり]します。
+]
+
+#danger[
+  取り付け位置を URDF に反映しないまま走らせないでください。
+  #tsuyo[見えない範囲（死角）の計算や、車体の範囲の判定が実際と食い違い、
+  障害物があっても止まらないことがあります。]
+]
+
+=== 手順 1：URDF に RSF を取り込む
+
+本システムは、#path[hokuyo_navigation2/urdf/wizurg.xacro] をロボットのモデル（URDF）として使います。
+RSF は、このファイルの `yvt` リンクとして書かれています。
+`base_link` から RSF までの位置と向きを、`laser_joint3` の `origin` に書き込みます。
+
+#terminal[```xml
+<joint name="laser_joint3" type="fixed">
+  <parent link="base_link"/>
+  <child  link="yvt"/>
+  <!-- RSF-X001 frame (YVT window centre) -->
+  <origin xyz="0.286 0 0.572" rpy="0 0 0"/>   <!-- ← ここをお使いのロボットの値にする -->
+</joint>
+```]
+
+#figure(
+  stable(
+    columns: (auto, 1fr),
+    [*値*], [*書く内容*],
+    [`xyz`],
+    [`base_link` から RSF の基準点（YVT の窓の中心）までの距離 [m]。
+     x が前、y が左、z が上です],
+    [`rpy`],
+    [RSF の傾き [rad]（ロール・ピッチ・ヨー）。
+     水平に前向きに取り付けた場合は `0 0 0`],
+  ),
+  caption: [`laser_joint3` に書く値],
+) <tab-obs-mount-urdf>
+
+#warn[
+  - リンク名は #tsuyo[`yvt` のまま]にしてください。
+    RSF の点群はこの名前の座標系で届き（#path[config/rsf_node_config.yaml] の `lidr_frame`）、
+    障害物検出設定画面もこの名前で RSF の位置を読みます。
+  - `base_link` は、#tsuyo[Nav2 の `footprint` などの車体の寸法を測る基準点]です。
+    RSF の位置もこの点から測ってください。
+    サンプルのロボットでは、左右の駆動輪の車軸の中央の真下、床から 0.068 m の高さです。
+  - 自分で作った URDF を使う場合も、RSF は `base_link` の子の `yvt` リンクとして入れてください。
+    障害物検出設定画面は #path[wizurg.xacro] を読むため、
+    #tsuyo[#path[wizurg.xacro] を書き換える方法をおすすめします。]
+]
+
+URDF は、モータドライバの起動ファイル #path[launch/icart_mini_drive_launch.xml] の
+`robot_state_publisher` が読み込み、`base_link` → `yvt` の TF として配信します。
+モータドライバを差し替える場合も、この `robot_state_publisher` は残してください（@subsec-setup-userdriver）。
+
+書き換えたら、ビルドし直します。
+
+#terminal[```bash
+cd ~/colcon_ws
+colcon build --symlink-install --packages-select hokuyo_navigation2
+source install/setup.bash
+```]
+
+=== 手順 2：TF を確かめる
+
+#btn[データ取得] でノードを起動し、`base_link` から `yvt` までの TF が URDF に書いた値になっているかを確かめます。
+
+#terminal[```bash
+ros2 run tf2_ros tf2_echo base_link yvt
+```]
+
+#console(title: "正しく反映されているときの表示（例）")[```
+- Translation: [0.286, 0.000, 0.572]
+- Rotation: in Quaternion [0.000, 0.000, 0.000, 1.000]
+```]
+
+=== 手順 3：パラメータを調整する
+
+取り付け位置と車体の大きさに関係するパラメータを、@tab-obs-mount-params のとおり見直します。
+#tsuyo[同じ意味の値が複数のファイルにあるため、すべてそろえてください。]
+
+#figure(
+  stable(
+    columns: (42%, 1fr),
+    [*パラメータ*], [*合わせる内容*],
+
+    table.cell(colspan: 2)[*#path[config/obstacle_monitor.yaml]*],
+    [`ground_z`],
+    [`base_link` から見た床の高さ [m]（`base_link` が床から 0.068 m 上なら -0.068）],
+    [`footprint_min_x` \ `footprint_max_x` \ `footprint_half_width`],
+    [車体の後端・前端の x と半幅 [m]（`base_link` 基準）。この範囲の点は自分の車体として捨てます],
+    [`min_obstacle_height` \ `max_obstacle_height`],
+    [障害物とする床からの高さ [m]。RSF が低い位置にあると遠くの地面が入りやすいため、
+     下限を少し上げます],
+    [`sensor_min_elevation_deg` \ `sensor_horizontal_fov_deg`],
+    [RSF の視野（垂直の下限と水平の幅）。RSF の仕様の値のままで、通常は変えません],
+
+    table.cell(colspan: 2)[*#path[config/nav2/nav2_params.yaml] と #path[nav2_gnss_switch_params.yaml]*],
+    [`footprint` \ `footprint_padding`],
+    [車体の外形（`base_link` 基準）と余裕。local と global の両方の costmap にあります],
+
+    table.cell(colspan: 2)[*`waypoint_manager`（@tab-pkg-wp-params）*],
+    [`initialize_ground_z` \ `initialize_footprint` \ `initialize_footprint_padding`],
+    [初期化動作で使う床の高さ・車体の外形・余裕。上の 2 つのファイルと同じ値にします],
+    [`initialize_min_obstacle_height` \ `initialize_max_obstacle_height`],
+    [初期化動作で障害物とする床からの高さ [m]],
+  ),
+  caption: [取り付け位置と車体の大きさに関係するパラメータ],
+) <tab-obs-mount-params>
+
+#note[
+  `waypoint_manager` のパラメータは、走行スクリプトの起動行に `-p <名前>:=<値>` を追加して変更します
+  （@subsec-nav-recovery の最後の補足を参照）。
+]
+
+=== 手順 4：画面と実物で確かめる
+
++ 障害物検出設定画面（@subsec-obs-gui）を開き直します。
+  RSF の視野（紫の面）と床の検出マップは、URDF の `yvt` の位置と向きから描かれます。
+  #tsuyo[視野の頂点が、ロボットのモデル上の RSF の位置にあること]を確かめてください。
++ 「障害物を置いて試す」で、低い箱をロボットに近づけ、
+  どの距離から見えなくなるかを確かめます。
++ 実際のロボットで、#tsuyo[経路の上に箱を置き、止まることを確かめます]。
+  あわせて、何もない平らな床や坂で止まらないことも確かめます。
+  止まってしまう場合は @err-obs-false-stop を参照してください。
+
 == 障害物検出設定画面 <subsec-obs-gui>
 
 検出範囲は、GUI の「障害物検出設定」画面で、
@@ -219,6 +356,12 @@ Map Viewer では、地点の情報に個別設定の件数だけが表示され
 メイン画面の #btn[障害物検出設定]（紫のボタン）をクリックします。
 画面は新しいタブで開きます。
 画面を開いただけでは、ロボットは動きません。
+
+#warn[
+  この画面は、URDF に書いた RSF の取り付け位置をもとに、視野や見える範囲を描きます。
+  #tsuyo[お使いのロボットで RSF の取り付け位置が違う場合は、先に @subsec-obs-mount の手順で
+  URDF とパラメータを合わせてから]範囲を設定してください。
+]
 
 === 属性ごとの範囲を変える
 

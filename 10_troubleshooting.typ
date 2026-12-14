@@ -3926,6 +3926,7 @@ Lookup would require extrapolation into the future. Shutting down node for retry
     - 上り坂や遠くの地面の点が、障害物の高さ（床から 0.30 m 以上）に入っている
     - 通路に張り出した枝葉や草を検出している
     - 見えなくなったセル（紫の柱）が、まだ記録に残っている（最大 3 秒）
+    - URDF に書いた RSF の取り付け位置が実際と違い、床の高さを正しく求められていない
   ],
   fix: [
     + RViz2 で、検出帯の中の#tsuyo[赤い柱がどこにあるか]を確認します（@tab-obs-rviz）。
@@ -3940,6 +3941,7 @@ ros2 topic echo /obstacle_monitor/status
     + 赤い柱が枝葉の位置にある場合は、その区間の始まりの地点を `pass_through` 属性にするか、
       障害物検出設定画面（@subsec-obs-gui）で不感帯を付けます。
     + 紫の柱だけで止まっている場合は、3 秒ほど待つと消えて走り出します。
+    + 平らな床でも赤い柱が出る場合は、RSF の取り付け位置が URDF と合っているか確認します（@subsec-obs-mount）。
   ],
   verify: [
     状態が `CLEAR` になり、ロボットが走り出すこと。
@@ -3985,6 +3987,7 @@ ros2 topic hz /hokuyo3d/hokuyo_cloud2
     - 物が低く、近づいたためにセンサの視野の下に外れた（@subsubsec-obs-blind）
     - 物が床から 0.30 m より低い、またはロボットの真横より後ろにある
     - `obstacle_monitor` が無効になっている（@subsec-obs-disable）
+    - URDF に書いた RSF の取り付け位置や、車体の寸法のパラメータが実際と違う（@subsec-obs-mount）
   ],
   fix: [
     + #tsuyo[まず非常停止スイッチでロボットを止めてください。]

@@ -725,7 +725,7 @@ launch_motor_driver() {
 ```
 ]]
 
-差し替えで確認すべき点は @tab-userdriver の 3 つです。
+差し替えで確認すべき点は @tab-userdriver の 4 つです。
 具体的な手順は @subsubsec-setup-userdriver-example に示します。
 
 #figure(
@@ -742,6 +742,10 @@ launch_motor_driver() {
     [起動確認],
     [起動に時間がかかるドライバでは、`launch_motor_driver` 関数内に
      待ち処理（`sleep` など）を追加してください],
+    [ロボットの寸法と RSF の取り付け位置],
+    [ロボットが違えば、車体の大きさと RSF の取り付け位置も変わります。
+     #tsuyo[URDF（#path[urdf/wizurg.xacro]）に RSF を取り込み、
+     障害物検出と自律走行のパラメータを合わせてください]（@subsec-obs-mount）],
   ),
   caption: [モータドライバ差し替え時の確認項目],
 ) <tab-userdriver>
@@ -763,7 +767,7 @@ launch_motor_driver() {
   残す `robot_state_publisher` と `joint_state_publisher` は、
   #tsuyo[ROS 2 の標準パッケージ]です。`icart_mini_driver` とは別物で、
   これらが配信するロボットの寸法（`base_link` から見た LiDAR・GNSS・カメラの
-  取り付け位置）も、`hokuyo_navigation2` 側の #path[urdf/arno.xacro] に書かれています。
+  取り付け位置）も、`hokuyo_navigation2` 側の #path[urdf/wizurg.xacro] に書かれています。
 
   したがって #tsuyo[`icart_mini_driver_ros2` はアンインストールして構いません]。
   その場合は、次の @subsubsec-setup-userdriver-uninstall も実施してください。
@@ -836,7 +840,7 @@ source install/setup.bash
 ```xml
   <arg name="hokuyo_navigation_pkg_path" default="$(find-pkg-share hokuyo_navigation2)"/>
   <!-- <arg name="icart_mini_driver_pkg_path" default="$(find-pkg-share icart_mini_driver)"/> -->
-  <arg name="urdf_path" default="$(var hokuyo_navigation_pkg_path)/urdf/arno.xacro"/>
+  <arg name="urdf_path" default="$(var hokuyo_navigation_pkg_path)/urdf/wizurg.xacro"/>
 ```
 ]]
 
@@ -891,7 +895,7 @@ source install/setup.bash
     [`lio_odom` → `yvt`], [RSF のノード（`hokuyo_rsf`）],
     [LIO が推定した LiDAR の位置。名前は #path[config/rsf_node_config.yaml] で決まります],
     [`base_link` → 各センサ], [`robot_state_publisher`],
-    [#path[urdf/arno.xacro] に書かれた取り付け位置（`yvt`、`gnss`、`camera` など）。静的 TF],
+    [#path[urdf/wizurg.xacro] に書かれた取り付け位置（`yvt`、`gnss`、`camera` など）。静的 TF],
   ),
   caption: [TF を配信しているノード],
 ) <tab-tf-owner>
@@ -927,7 +931,7 @@ icart_mini_driver_node:
 ```]
 
   こうすると配信されるのは `odom` → `dummy_base_link` になります。
-  `dummy_base_link` は #path[arno.xacro] に存在しないフレームなので、
+  `dummy_base_link` は #path[wizurg.xacro] に存在しないフレームなので、
   #tsuyo[TF の木からぶら下がるだけで、走行には影響しません]。
 ]
 
