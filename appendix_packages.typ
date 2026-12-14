@@ -132,7 +132,13 @@ GUI から呼ばれるシェルスクリプト、Launch ファイル、設定フ
 
     [`cmdvel_stopper`],
     [速度指令を中継する安全機能ノード。停止指令を受けたら速度をゼロに、
-     減速指令を受けたら速度を制限してからモータドライバへ渡します],
+     減速指令を受けたら速度を制限してからモータドライバへ渡します。
+     経路の属性による停止（`/wizurg/stop_cmd_vel`）と、
+     障害物による停止（`/wizurg/obstacle_stop_cmd_vel`）は別々に受け取り、どちらかが来ていれば止めます],
+
+    [`obstacle_monitor`],
+    [3D 点群で経路の前方の障害物を調べ、ふさがれている間は `cmdvel_stopper` に停止指令を出します。
+     設定は #path[config/obstacle_monitor.yaml]（@sec-obstacle）],
 
     [`odom_to_tf`],
     [オドメトリのメッセージから TF を作って配信します。
@@ -144,6 +150,10 @@ GUI から呼ばれるシェルスクリプト、Launch ファイル、設定フ
   ),
   caption: [`hokuyo_navigation2` のノード],
 ) <tab-pkg-core-nodes>
+
+このほか、RViz2 のパネル `hokuyo_navigation2/WaypointStart`（画面上の名前は `Waypoint Start`）を提供します。
+`wait` 地点の開始と、走行の一時停止・再開を行うボタンです（@subsec-nav-pause）。
+自律走行で開く RViz2 の設定（#path[rviz/nav2_view.rviz]）に組み込まれています。
 
 === 主なスクリプト
 
@@ -213,6 +223,7 @@ ros2 run hokuyo_navigation2 coordinator.sh
     [自律走行], [走行モード・地図・経路の選択と実行（安全確認のチェック欄付き）],
     [ファイル管理], [地図・経路・設定ファイルの閲覧、名前変更、削除],
     [Map Viewer], [3D/2D 地図と経路の表示、経路の編集],
+    [障害物検出設定], [障害物で止まる範囲を、ロボットの 3D モデルの上で設定（@subsec-obs-gui）],
     [CSV エディタ], [マルチマップ走行のシナリオを表形式で編集],
     [テキストエディタ], [設定ファイルを文字として直接編集],
   ),
@@ -384,6 +395,8 @@ cmake -Bbuild . && cmake --build build
     [`/estimated_pose`], [出力], [地図座標系での推定位置],
     [`/map_cloud`], [出力], [読み込んだ 3D 点群地図],
     [`/tf`], [出力], [`map` → `odom` の座標変換],
+    [`/localization/registration_converged`], [出力],
+    [地図との照合が成功したか（照合のたびに出す）。`waypoint_manager` が自己位置を見失ったことの判定に使う],
   ),
   caption: [`localization_node` の主なトピック],
 ) <tab-pkg-loc-topics>
@@ -435,29 +448,97 @@ ROS 2 の自律走行スタック Nav2 を、本システムの構成で動か�
   で実行されます。マルチマップでは各地図を 1 周したら次の地図へ進むためです。
 ]
 
+`waypoint_manager` のすべてのパラメータを @tab-pkg-wp-params に示します。
+よく調整するものは @tab-nav-recovery-params にもまとめています。
+
+#figure(
+  stable(
+    columns: (38%, 14%, 1fr),
+    [*パラメータ*], [*既定値*], [*意味*],
+    table.cell(colspan: 3)[*基本*],
+    [`use_gnss_switch`], [`False`], [`gnss` モードで走る（GNSS/LIO の切り替えが安定するまで初期化動作をする）。走行スクリプトが走行モードに合わせて設定します],
+    [`xy_goal_tolerance`], [0.25], [到着判定の距離許容誤差の既定値 [m]（地点に `xy_tolerance` が無いとき）],
+    [`yaw_goal_tolerance`], [0.25], [到着判定の角度許容誤差の既定値 [rad]],
+    [`waypoint_timeout`], [0.0], [1 つの地点にかけられる時間 [s]。超えたらその地点を飛ばす。0 なら無制限],
+    [`cmd_vel_topic`], [`/cmd_vel`], [初期化動作などで使う速度指令のトピック名（本システムでは `wizurg/cmd_vel`）],
+    [`original_speed`], [0.56], [`normal` 属性で復帰する速度 [m/s]],
+    [`nav2_ready_node`], [`bt_navigator`], [目標を送る前に active になったことを確かめる Nav2 のノード],
+    [`nav2_ready_timeout`], [20.0], [上のノードが active になるのを待つ時間 [s]。0 以下なら待ち続ける],
+    [`goal_reject_retries`], [5], [目標を拒否されたときに送り直す回数],
+    [`goal_retry_interval`], [2.0], [送り直すまでの間隔 [s]],
+
+    table.cell(colspan: 3)[*初期化動作（`gnss` モード）*],
+    [`initialize_mode`], [`avoid`], [`avoid`：点群を見て障害物を避けながら進む / `straight`：直進のみ（従来の動作）],
+    [`initialize_cmd_vel_linear_x`], [0.3], [初期化動作の並進速度（`avoid` では最高速度）[m/s]],
+    [`initialize_radius`], [3.0], [`straight` で旋回を使うときの旋回半径 [m]],
+    [`initialize_max_angular`], [0.4], [初期化動作の最大角速度 [rad/s]],
+    [`initialize_cloud_topic`], [右欄], [`avoid` で使う 3D 点群。既定値は `/hokuyo3d/hokuyo_cloud2`],
+    [`initialize_base_frame`], [`base_link`], [点群を直す先の座標系],
+    [`initialize_side_margin`], [0.4], [障害物から左右に空ける幅 [m]。通れないときは半分、0.05 m と減らす],
+    [`initialize_stop_distance`], [0.6], [前方の空きがこれ未満の向きには進まない [m]（車体前端から）],
+    [`initialize_slow_distance`], [2.0], [前方の空きがこれ未満なら減速し、空いた向きへ早めに避ける [m]],
+    [`initialize_footprint`], [右欄], [車体の後端 x・前端 x・半幅 [m]（`base_link` 基準）。既定値は `[-0.535, 0.195, 0.29]`],
+    [`initialize_odom_topic`], [右欄], [初期化中の自己位置を取る LIO のオドメトリ。既定値は `/rsf/lio_imu_rate_odom`],
+    [`initialize_memory_frame`], [`map`], [オドメトリが届かないときに使う座標系],
+    [`initialize_memory_time`], [10.0], [見えなくなった（真横・後ろの）点を覚えておく時間 [s]],
+    [`initialize_ground_z`], [-0.068], [床の高さ [m]（`base_link` 基準）],
+    [`initialize_min_obstacle_height` \ `initialize_max_obstacle_height`], [0.10 / 1.5], [障害物とする点の床からの高さ [m]],
+    [`initialize_min_range` \ `initialize_max_range`], [0.3 / 6.0], [障害物とする点のセンサからの水平距離 [m]],
+    [`initialize_clear_costmaps`], [`True`], [初期化が終わったら、障害物の記録と Nav2 の障害物地図を消してから走り出す],
+    [`initialize_smooth_handover`], [`False`], [初期化の完了から自律走行に移るまでの待ちを最小限にする。`False` なら消去の完了と障害物地図の更新を待つ],
+    [`initialize_handover_drive`], [`False`], [Nav2 が目標を受け付けるまでも、初期化動作の指令を出し続ける],
+    [`initialize_escape_costmap`], [`True`], [初期化が終わったら、Nav2 の障害物地図の上で動けない位置か確かめ、そうなら抜け出す],
+    [`initialize_costmap_topic`], [右欄], [抜け出しの判定に使う障害物地図。既定値は `/global_costmap/costmap`],
+    [`initialize_costmap_wait`], [5.0], [消去後の障害物地図が届くのを待つ時間 [s]],
+    [`initialize_footprint_padding`], [0.1], [Nav2 の `footprint_padding` と同じ値にする [m]],
+    [`initialize_escape_speed`], [0.15], [抜け出すときの速度 [m/s]],
+    [`initialize_escape_max_distance`], [3.0], [抜け出すときに最も遠くまで進む距離 [m]],
+
+    table.cell(colspan: 3)[*走行中の復旧*],
+    [`recovery_enable`], [`True`], [走行中に自己位置を見失ったとき・スタックしたときに復旧する],
+    [`lost_recovery_in_gnss_mode`], [`False`], [`gnss` モードでも、自己位置を見失ったときの復旧をする（スタックの復旧は既定で行う）],
+    [`recovery_in_localization_mode`], [`False`], [`loc` モードでも復旧（見失ったとき・スタックしたとき）と、起動時の抜け出しをする],
+    [`good_odom_types`], [右欄], [`gnss` モード：自己位置の種類がこれ以外なら見失ったとする。既定値は `GNSS (switch)` と `LIO (switch)`],
+    [`lost_hold_time` \ `recovered_hold_time`], [2.0 / 2.0], [`gnss` モード：上の状態がこの時間続いたら見失った / 戻ったとする [s]],
+    [`loc_converged_topic`], [右欄], [`loc` モード：地図との照合が成功したかのトピック。既定値は `/localization/registration_converged`],
+    [`loc_lost_count` \ `loc_recovered_count`], [3 / 2], [`loc` モード：照合がこの回数続けて失敗 / 成功したら見失った / 戻ったとする],
+    [`relocalize_motion`], [`auto`], [見失っている間の動き。`avoid`：障害物を避けて進む / `stop`：止まって待つ / `auto`：`gnss` は `avoid`、`loc` は `stop`],
+    [`relocalize_timeout`], [60.0], [`avoid` で進む時間の上限 [s]。過ぎたら止まって待つ],
+    [`stuck_time` \ `stuck_distance`], [30.0 / 0.3], [この時間のあいだ、目指す地点にこの距離以上近づかなければスタックとする [s] / [m]],
+    [`stuck_max_retries`], [3], [同じ地点で抜け出しを試す回数。超えたら障害物地図の消去と目標の送り直しだけ],
+    [`recovery_backoff`], [5.0], [抜け出しを諦めたあと、目標を送り直すまで待つ時間 [s]],
+  ),
+  caption: [`waypoint_manager` のパラメータ],
+) <tab-pkg-wp-params>
+
 #figure(
   stable(
     columns: (auto, auto, 1fr),
-    [*パラメータ*], [*既定値*], [*意味*],
-    [`use_gnss_switch`], [`False`], [GNSS/LIO の切り替えが安定するまで待つ機能を使うか],
-    [`xy_goal_tolerance`], [0.25], [到着判定の距離許容誤差 [m]],
-    [`yaw_goal_tolerance`], [0.25], [到着判定の角度許容誤差 [rad]],
-    [`cmd_vel_topic`], [`/cmd_vel`], [速度指令のトピック名（本システムでは `wizurg/cmd_vel`）],
-    [`original_speed`], [0.56], [`normal` 属性で復帰する速度 [m/s]],
-    [`initialize_cmd_vel_linear_x`], [0.1], [初期化動作時の前進速度 [m/s]],
+    [*トピック*], [*方向*], [*内容*],
+    [`/start_waypoint`], [入力], [`wait` 地点で待機中に受け取ると、次の地点へ進む],
+    [`/pause_waypoint`], [入力], [走行中に受け取ると、Nav2 の目標を取り消して一時停止する],
+    [`/resume_waypoint`], [入力], [一時停止中に受け取ると、止まる前に目指していた地点へ再開する],
+    [`/skip_waypoint`], [入力], [走行中に受け取ると、いま目指している地点を飛ばす],
+    [`waiting_waypoint`], [出力], [`wait` で待機中の地点番号（待機していなければ -1）],
+    [`paused_waypoint`], [出力], [一時停止中に目指していた地点番号（一時停止していなければ -1）],
+    [`/wizurg/obstacle_zone`], [出力], [いま走っている区間の属性と、障害物を調べる範囲の個別設定（@subsec-obs-zone）],
+    [`/wizurg/stop_cmd_vel` \ `/wizurg/start_cmd_vel` \ `/wizurg/slow_cmd_vel`], [出力], [`cmdvel_stopper` への停止・再開・減速の指令],
   ),
-  caption: [`waypoint_manager` の主なパラメータ],
-) <tab-pkg-wp-params>
+  caption: [`waypoint_manager` の主なトピック],
+) <tab-pkg-wp-topics>
 
 === 主な動作
 
 + 経路ファイルから地点と属性を読み込みます。
 + `use_gnss_switch` が有効な場合、自己位置の種類が「LIO (raw)」以外になるまで、
-  微速で前進しながら待機します。
+  障害物を避けながらゆっくり前進します（初期化動作、@subsec-nav-recovery）。
 + Nav2 に目標地点を順に送ります。
   到着判定は Nav2 の判定とは別に、地点ごとの許容誤差で独自に行います。
 + 地点を#tsuyo[通り過ぎたことを検知すると、自動的に次の地点へ切り替えます]。
-+ 地点の属性（`normal` / `stop` / `slow`）に応じた指令を出します。
++ 地点の属性（`normal` / `stop` / `slow` / `wait` / `pass_through`）に応じた指令を出します。
+  あわせて、いまの区間の属性と個別設定を `obstacle_monitor` に知らせます。
++ 走行中にスタックしたとき・自己位置を見失ったときは、止まって復旧し、
+  同じ地点への目標を送り直します（@subsec-nav-recovery）。
 
 == fix2xyz_packages_ros2（座標変換） <subsec-pkg-fix2xyz>
 

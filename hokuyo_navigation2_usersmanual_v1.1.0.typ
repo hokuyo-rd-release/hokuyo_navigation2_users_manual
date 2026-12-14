@@ -168,7 +168,7 @@
   
   #v(0.5cm)
   #text(size: 14pt)[3D SLAM and Navigation System Application for RSF-X001] \
-  #text(size: 14pt)[Software Version 1.0.0 / Document Version 1.0.2]
+  #text(size: 14pt)[Software Version 1.1.0 / Document Version 1.1.0]
   
   #v(6cm)
   #datetime.today().display("[year]年[month]月[day]日")
@@ -205,6 +205,7 @@
 #include "7_waypoint.typ"
 #include "8_2D_map.typ"
 #include "9_navigation.typ"
+#include "9b_obstacle.typ"
 #include "11_files.typ"
 #include "10_troubleshooting.typ"
 

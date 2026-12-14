@@ -313,6 +313,8 @@ sudo ufw status
     [RSF に通信が届くか], [`ping 192.168.0.100`],
     [ディスクの空き容量], [`df -h ~`],
     [ファイアウォールの状態], [`sudo ufw status`],
+    [障害物で止まっているか], [`ros2 topic echo /obstacle_monitor/status`],
+    [いま走っている区間の属性], [`ros2 topic echo /wizurg/obstacle_zone`],
   ),
   caption: [確認によく使うコマンド],
 ) <tab-ref-commands>

@@ -223,8 +223,10 @@ git clone --recursive -b jazzy https://github.com/Hokuyo-aut/hokuyo_navigation2.
   Nav2 が 2D 地図と現在位置から進む道筋を計算し、速度指令（`wizurg/cmd_vel`）を出します。
 ])
 #fstep(4, [安全確認を通す], [
-  `cmdvel_stopper` ノードが速度指令を中継します。停止指令が来ていれば速度をゼロにし、
-  減速指令が来ていれば速度を制限してからモータドライバへ渡します。
+  `obstacle_monitor` ノードが 3D 点群で経路の前方を調べ、
+  障害物がふさいでいれば停止指令を出します（@sec-obstacle）。\
+  `cmdvel_stopper` ノードが速度指令を中継します。停止指令（経路の属性によるもの、または障害物によるもの）が
+  来ていれば速度をゼロにし、減速指令が来ていれば速度を制限してからモータドライバへ渡します。
 ])
 #fstep(5, [モータが回る], [
   モータドライバが速度指令を受けて車輪を回します。
@@ -328,6 +330,11 @@ ros2 run rqt_tf_tree rqt_tf_tree
     [`/map_cloud`], [`sensor_msgs/PointCloud2`], [読み込まれた 3D 点群地図],
     [`wizurg/cmd_vel`], [`geometry_msgs/Twist`], [ロボットへの速度指令],
     [`waypoints`], [`geometry_msgs/PoseArray`], [読み込まれた経路],
+    [`/obstacle_monitor/status`], [`std_msgs/String`], [障害物の判定結果（@tab-obs-status）],
+    [`/wizurg/obstacle_zone`], [`std_msgs/String`], [いま走っている区間の属性と、障害物を調べる範囲の個別設定],
+    [`/start_waypoint`], [`std_msgs/Empty`], [`wait` 地点で待機中のロボットを進ませる指示（@subsec-nav-pause）],
+    [`/pause_waypoint` \ `/resume_waypoint`], [`std_msgs/Empty`], [走行の一時停止と再開の指示],
+    [`/localization/registration_converged`], [`std_msgs/Bool`], [`loc` モードで地図との照合が成功したか],
   ),
   caption: [確認に使う主要トピック],
 ) <tab-topics>

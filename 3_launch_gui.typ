@@ -111,13 +111,13 @@ cd ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/scripts
 
 == GUIの説明
 
-GUIアプリケーション画面は、主にメイン画面、3D Viewer、Vizanti、ファイル管理の4つで構成されています。
+GUIアプリケーション画面は、主にメイン画面、3D Viewer、Vizanti、ファイル管理、障害物検出設定の5つで構成されています。
 
 / メイン画面: メインの操作画面で、@sub3 に示します。ROSノードの起動、3D Viewerの表示、「自律走行経路確認Viewer」(以降 `Vizanti` と呼ぶ)、各種設定や状態の確認が可能です。
   メイン画面の操作方法に関しては、@sec-config や、@sec-get-data、@sec-mapping や@sec-2d-map 等を参照してください。
 
   #figure(
-    image("img/3.png", width: 50%),
+    image("img/g_main_v110.png", width: 40%),
     caption: [メイン画面],
   ) <sub3>
 
@@ -138,15 +138,15 @@ GUIアプリケーション画面は、主にメイン画面、3D Viewer、Vizan
       [手動操作モード],
       [「データ取得」で起動した状態。ROS ノードとモータドライバが動いており、
        Vizanti のジョイスティックで手動操作できます],
-      [ロボット停止 \ Map Viewer],
+      [ロボット停止 \ Map Viewer \ 障害物検出設定],
 
       [マッピングモード],
       [マッピング処理を実行中の状態],
-      [ロボット停止 \ Map Viewer],
+      [ロボット停止 \ Map Viewer \ 障害物検出設定],
 
       [自律走行モード],
       [自律走行を実行中の状態],
-      [ロボット停止 \ Map Viewer],
+      [ロボット停止 \ Map Viewer \ 障害物検出設定],
 
       [サーバ接続なし],
       [GUI サーバに接続できていない状態。
@@ -194,8 +194,9 @@ GUIアプリケーション画面は、主にメイン画面、3D Viewer、Vizan
     の4つが灰色になり押せなくなります。#tsuyo[これは異常ではありません]（@err-btn-disabled）。
     別の操作をしたいときは、先に #btn[ロボット停止] を押して停止モードに戻してください。
 
-    #tsuyo[#btn[ロボット停止] と #btn[Map Viewer] は、どのモードでも押せます。]
-    走行中に地図や経路を確認したいときは #btn[Map Viewer] を使ってください。
+    #tsuyo[#btn[ロボット停止]、#btn[Map Viewer]、#btn[障害物検出設定] は、どのモードでも押せます。]
+    走行中に地図や経路を確認したいときは #btn[Map Viewer] を、
+    走行中に障害物を調べる範囲を調整したいときは #btn[障害物検出設定] を使ってください。
   ]
 
   === ボタンを押したあとに開く画面 <subsubsec-gui-popups>
@@ -269,6 +270,10 @@ GUIアプリケーション画面は、主にメイン画面、3D Viewer、Vizan
     image("img/5.png", width: 50%),
     caption: [3D Viewer],
   ) <sub5>
+
+/ 障害物検出設定: @sub3 の 「障害物検出設定」をクリックすると、新しいタブで開きます。
+  自律走行中に障害物で止まる範囲を、ロボットの 3D モデルの上に描きながら設定する画面です。
+  詳細は @subsec-obs-gui を参照してください。
 
 / ファイル管理: 過去に作成したデータの管理を行う画面です。不要になった古い地図やwaypointを削除したり、名前を変更したりできます。詳細に関しては、@sec-config を参照してください。
 

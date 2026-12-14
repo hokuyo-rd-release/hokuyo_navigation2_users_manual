@@ -53,6 +53,14 @@
     [現場で自律走行を開始したときの端末。
      `ウェイポイント追従を開始します:` 以降が写っているもの
      （@subsubsec-nav-inside の掲載例と差し替え）],
+
+    [F-06], [`r_waypoint_start_panel.png`],
+    [自律走行中の RViz2 の `Waypoint Start` パネル。
+     `wait` 地点で待機中の表示と、一時停止・再開のボタンが分かるもの（@subsec-nav-pause）],
+
+    [F-07], [`r_obstacle_monitor.png`],
+    [自律走行中に障害物で停止した RViz2 画面。
+     赤くなった検出帯と、障害物のセルの柱が写っているもの（@subsec-obs-monitor）],
   ),
   caption: [現場での撮影依頼一覧],
 ) <tab-capture-field>
@@ -66,7 +74,8 @@
     columns: (auto, 1fr, auto),
     [*章*], [*掲載内容*], [*出所*],
     [@sec-gui], [メイン画面（停止／手動操作／サーバ接続なし）、
-                 各ボタンの選択画面、エラーの帯], [実機操作画面],
+                 各ボタンの選択画面、エラーの帯。
+                 #tsuyo[モードごとの画面（@im-gui-modes）は #btn[障害物検出設定] の追加前のもの]], [実機操作画面],
     [@sec-config], [設定ファイル管理、テキスト編集、シナリオ編集], [実機操作画面],
     [@sec-config], [マッピング開始時の設定値一覧], [実データ実行],
     [@sec-get-data], [Vizanti の全画面（アイコンバー、ウィジェット追加、
@@ -78,6 +87,7 @@
     [@sec-waypoint], [3D Viewer の表示と編集], [実機操作画面],
     [@sec-2d-map], [2D 地図の良い例・悪い例（同一点群から生成）], [実データ実行],
     [@sec-navigation], [自律走行の開始画面、RViz2 画面、状態表示の文字], [実データ実行],
+    [@sec-obstacle], [障害物検出設定画面（`normal` / `pass_through`）], [実機操作画面],
     [@sec-files], [ファイル管理、ROS Bag ブラウザ、変換設定画面], [実機操作画面],
   ),
   caption: [掲載済み画面の一覧],

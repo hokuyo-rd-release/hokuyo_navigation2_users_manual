@@ -48,6 +48,7 @@
     [地図が作れない、地図の形がおかしい], [@subsec-err-mapping],
     [2D 地図が真っ白・真っ黒になる], [@subsec-err-pcd2pgm],
     [自律走行が始まらない、途中で止まる、変な方向へ行く], [@subsec-err-nav],
+    [障害物がないのに止まる、障害物で止まらない], [@subsec-err-nav（E-522〜E-525）],
     [ファイルの整理・受け渡しがうまくいかない], [@subsec-err-gui],
     [ビルドやインストールが通らない], [@subsec-err-build],
     [端末やブラウザに出たメッセージから探したい], [@subsec-msg-index],
@@ -3354,17 +3355,17 @@ ros2 topic hz /rsf/lio_lidar_rate_odom
 ) <err-wp-stuck>
 
 #errorcard(
-  [「エラー: waypoint_managerが異常終了しました。15秒後に再試行します...」],
+  [「エラー: waypoint_managerが異常終了しました。ノードの終了後に再試行します...」],
   id: "E-508",
   level: "danger",
   symptom: [
-    走行が始まらず、端末で 15 秒のカウントダウンと起動を延々と繰り返す。
+    走行が始まらず、端末でノードの終了と起動を延々と繰り返す。
   ],
   shown: [
     #console(title: "自律走行の端末")[```
-エラー: waypoint_managerが異常終了しました。15秒後に再試行します...
+エラー: waypoint_managerが異常終了しました。ノードの終了後に再試行します...
 ノードの終了を待っています...
-再起動待機中: 15 秒...
+ノードの終了を確認しました (4 秒)。2 秒待って次へ進みます。
 ```]
   ],
   cause: [
@@ -3400,7 +3401,7 @@ ros2 node list | grep -i nav
   ],
   verify: [
     `ウェイポイント追従を開始します: <経路名>.json` と表示され、
-    カウントダウンが再び始まらないこと。
+    `ノードの終了を待っています...` が再び出ないこと。
   ],
 ) <err-wp-manager>
 
@@ -3652,14 +3653,14 @@ map_file,waypoint_file,nav_type,interval
   symptom: [
     Nav2 の準備完了までは進むのに、経路の追従が始まらず、
     #tsuyo[待機時間（既定 50 秒）]が過ぎたところで終了する。
-    そのあと 15 秒待って自動的にやり直される。
+    そのあとノードの終了を確かめてから、自動的にやり直される。
   ],
   shown: [
     #console(title: "自律走行の端末")[```
 [INFO] [nav2_waypoint_manager_executor]: Waiting for transform from map to base_link...
 [ERROR] [nav2_waypoint_manager_executor]: Timeout waiting for TF from map to base_link \
 after 50.0 seconds. Shutting down.
-エラー: waypoint_managerが異常終了しました。15秒後に再試行します...
+エラー: waypoint_managerが異常終了しました。ノードの終了後に再試行します...
 ```]
   ],
   cause: [
@@ -3738,10 +3739,15 @@ ls ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/map/<地図名>.pcd
     #console(title: "自律走行の端末")[```
 [INFO] [nav2_waypoint_manager_executor]: Waiting for Nav2 action server...
 [ERROR] [nav2_waypoint_manager_executor]: Nav2 action server not available after waiting!
+[WARN] [nav2_waypoint_manager_executor]: Goal was rejected by action server. Retrying in 2.0 s \
+(1/5) after checking that Nav2 is active.
 [ERROR] [nav2_waypoint_manager_executor]: Goal was rejected by action server
 ```]
   ],
   cause: [
+    `Retrying in ... (N/5)` の警告だけであれば、Nav2 がまだ起動中のため、
+    #tsuyo[2 秒ごとに 5 回まで自動で送り直します]。そのあと走り出せば問題ありません。\
+    5 回とも拒否されて `Goal was rejected by action server` で終わる場合は、
     Nav2 が「準備完了」と判定された直後に落ちたか、
     目標地点が#tsuyo[地図の外]あるいは#tsuyo[障害物の中]を指しています。
   ],
@@ -3767,12 +3773,13 @@ ls ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/map/<地図名>.pcd
   symptom: [
     `gnss` モードで開始したときだけ、
     `gnss-lio-switch initializing...` の表示が続いたあとに終了する。
+    この間、ロボットは障害物を避けながらゆっくり前進している（初期化動作、@subsec-nav-recovery）。
   ],
   shown: [
     #console(title: "自律走行の端末")[```
 [INFO] [nav2_waypoint_manager_executor]: gnss-lio-switch initializing... Timeout in 12.3 seconds.
 [ERROR] [nav2_waypoint_manager_executor]: Timeout: Odometry switch type did not become stable \
-within 30 seconds. Shutting down.
+within 50.0 seconds. Shutting down.
 ```]
   ],
   cause: [
@@ -3792,6 +3799,8 @@ ros2 topic echo /rsf/rsf_odom_type --once
       空が広く見える場所へ移動してから開始してください（@err-no-gnss）。
     + 屋内など GNSS が使えない場所では、
       #tsuyo[`loc` モードに切り替えて]走行してください（@subsec-nav-mode）。
+    + 初期化動作で進める向きがなく、止まったまま待っている場合は、
+      ロボットの前方を空けるか、開けた場所へ移動してから開始してください。
   ],
   verify: [
     端末に `gnss-lio-switch is stable now.` と表示されること。
@@ -3902,6 +3911,196 @@ Lookup would require extrapolation into the future. Shutting down node for retry
     走行が最後まで中断せずに進むこと。
   ],
 ) <err-tf-lost>
+
+#errorcard(
+  [何もない所で止まって動かない（`WAIT_BLOCKED`）],
+  id: "E-522",
+  level: "warn",
+  symptom: [
+    経路の前に人も物もないのに、ロボットが止まったまま動かない。
+    RViz2 のロボットの上に `WAIT_BLOCKED (N cells)` と表示され、経路に沿った帯が赤くなっている。
+  ],
+  cause: [
+    `obstacle_monitor` が、障害物ではないものを障害物として数えています。
+    多いのは次の 3 つです。
+    - 上り坂や遠くの地面の点が、障害物の高さ（床から 0.30 m 以上）に入っている
+    - 通路に張り出した枝葉や草を検出している
+    - 見えなくなったセル（紫の柱）が、まだ記録に残っている（最大 3 秒）
+  ],
+  fix: [
+    + RViz2 で、検出帯の中の#tsuyo[赤い柱がどこにあるか]を確認します（@tab-obs-rviz）。
+      端末からは次のコマンドで状態を確かめられます。
+
+      #terminal[```bash
+ros2 topic echo /obstacle_monitor/status
+```]
+    + 赤い柱が地面や坂の上にある場合は、その区間の経路を見直すか、
+      #path[config/obstacle_monitor.yaml] の `min_obstacle_height` を少し上げます。
+      #tsuyo[上げすぎると、段差や低い荷物で止まらなくなります。]
+    + 赤い柱が枝葉の位置にある場合は、その区間の始まりの地点を `pass_through` 属性にするか、
+      障害物検出設定画面（@subsec-obs-gui）で不感帯を付けます。
+    + 紫の柱だけで止まっている場合は、3 秒ほど待つと消えて走り出します。
+  ],
+  verify: [
+    状態が `CLEAR` になり、ロボットが走り出すこと。
+  ],
+) <err-obs-false-stop>
+
+#errorcard(
+  [走行中にいきなり止まる（`NO_SENSOR`）],
+  id: "E-523",
+  level: "warn",
+  symptom: [
+    経路の前に何もないのにロボットが止まり、`/obstacle_monitor/status` が `NO_SENSOR` になっている。
+  ],
+  cause: [
+    RSF の 3D 点群（`/hokuyo3d/hokuyo_cloud2`）が 0.5 秒以上届いていません。
+    `obstacle_monitor` は、障害物を確かめられない間は安全のために止めます。
+  ],
+  fix: [
+    + 点群が流れているか確認します。
+
+      #terminal[```bash
+ros2 topic hz /hokuyo3d/hokuyo_cloud2
+```]
+    + 流れていない場合は、センサとの通信が切れています（@err-no-sensor）。
+    + 流れているが周期が乱れる場合は、パソコンの負荷を下げてください。
+      不要なアプリケーションやブラウザのタブを閉じます。
+  ],
+  verify: [
+    状態が `CLEAR` に戻り、ロボットが走り出すこと。
+  ],
+) <err-obs-nosensor>
+
+#errorcard(
+  [障害物があるのに止まらない],
+  id: "E-524",
+  level: "danger",
+  symptom: [
+    経路の上に物や人がいるのに、ロボットが止まらずに近づく。
+  ],
+  cause: [
+    次のどれかです。
+    - その区間に#tsuyo[不感帯]が付いている（`pass_through` 属性、または不感帯の設定）
+    - 物が低く、近づいたためにセンサの視野の下に外れた（@subsubsec-obs-blind）
+    - 物が床から 0.30 m より低い、またはロボットの真横より後ろにある
+    - `obstacle_monitor` が無効になっている（@subsec-obs-disable）
+  ],
+  fix: [
+    + #tsuyo[まず非常停止スイッチでロボットを止めてください。]
+    + RViz2 のロボットの上の文字で、その区間の属性を確認します。
+      `[pass_through]` などと表示されていれば、不感帯の中だった可能性があります。
+      不感帯の中の物は薄い黄の柱で表示されます。
+    + 障害物検出設定画面（@subsec-obs-gui）で、その属性の不感帯を確認します。
+      「障害物を置いて試す」で、同じ高さ・位置の箱を置いて止まるか確かめます。
+    + `obstacle_monitor` が動いているか確認します。
+
+      #terminal[```bash
+ros2 node list | grep obstacle_monitor
+```]
+  ],
+  verify: [
+    同じ物を経路の上に置いたとき、状態が `WAIT_BLOCKED` になって止まること。
+  ],
+) <err-obs-not-stop>
+
+#errorcard(
+  [障害物検出設定を保存できない・走行中に反映されない],
+  id: "E-525",
+  level: "info",
+  symptom: [
+    障害物検出設定画面で保存したのに、走行中のロボットの止まり方が変わらない。
+    または、保存したときに赤い文字でエラーが表示される。
+  ],
+  cause: [
+    #btn[保存] は `obstacle_monitor.yaml` に書き込むだけで、
+    #tsuyo[次に自律走行を始めたときから]有効になります。
+    走行中のロボットには反映されません。\
+    エラーが表示される場合は、ファイルに書き込む権限がないか、
+    値が範囲外です。
+  ],
+  fix: [
+    + 走行中にも反映したいときは、#btn[保存して走行中にも反映] を押します。
+      パネルの上部に、走行中の `obstacle_monitor` が見つかったかが表示されます。
+    + 地点ごとの個別設定は、#btn[ウェイポイントファイルに保存] で保存します。
+      属性の #btn[保存] とは別のボタンです。
+    + 「書き込めません」と表示される場合は、
+      #path[hokuyo_navigation2/config/obstacle_monitor.yaml] の所有者と権限を確認します。
+
+      #terminal[```bash
+ls -l ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/config/obstacle_monitor.yaml
+```]
+  ],
+  verify: [
+    パネルの上部に、走行中の値とファイルの値の違いが表示されないこと。
+  ],
+) <err-obs-save>
+
+#errorcard(
+  [ある地点で止まったまま、いつまでも走り出さない],
+  id: "E-526",
+  level: "info",
+  symptom: [
+    経路の途中の地点でロボットが止まり、障害物もないのに走り出さない。
+    端末に `Waiting for start command on /start_waypoint...` と表示されている。
+  ],
+  shown: [
+    #console(title: "自律走行の端末")[```
+[INFO] [nav2_waypoint_manager_executor]: Waiting for start command on /start_waypoint...
+```]
+  ],
+  cause: [
+    #tsuyo[異常ではありません。] その地点に `wait` 属性が設定されており、
+    開始の指示を待っています。
+  ],
+  fix: [
+    + RViz2 の `Waypoint Start` パネルで #btn[開始 (wait 解除)] を押します（@subsec-nav-pause）。
+    + RViz2 が使えないときは、端末から次のコマンドを送ります。
+
+      #terminal[```bash
+ros2 topic pub --once /start_waypoint std_msgs/msg/Empty "{}"
+```]
+    + 待たせる必要のない地点であれば、Map Viewer でその地点の属性を `normal` などに変えます。
+  ],
+  verify: [
+    端末に `Start command received. Resuming navigation to the next waypoint.` と表示され、
+    ロボットが次の地点へ向かうこと。
+  ],
+) <err-wait-forever>
+
+#errorcard(
+  [「自己位置を見失いました. 戻るのを待ちます」],
+  id: "E-527",
+  level: "warn",
+  symptom: [
+    走行中にロボットが止まる（または障害物を避けながらゆっくり進む）。
+    RViz2 に `[RELOCALIZE]` と表示される。
+  ],
+  shown: [
+    #console(title: "自律走行の端末")[```
+[WARN] [nav2_waypoint_manager_executor]: 復旧を始めます (理由: lost, ウェイポイント 8)
+[WARN] [nav2_waypoint_manager_executor]: 自己位置を見失いました. 戻るのを待ちます (動き: avoid)
+```]
+  ],
+  cause: [
+    `gnss` モードでは、自己位置の種類が `GNSS (switch)` / `LIO (switch)` 以外
+    （`LIO raw` など）になっています。
+    `loc` モードでは、地図との照合が続けて失敗しています。
+    `waypoint_manager` は位置が戻るまで待ち、戻ったら同じ地点から走行を続けます
+    （この復旧は設定で有効にした場合だけ動きます。@subsec-nav-recovery）。
+  ],
+  fix: [
+    + しばらく待ちます。`自己位置が戻りました` と表示されれば、自動で走行を続けます。
+    + `gnss` モードで戻らない場合は、GNSS の受信状態を確認します（@tab-gnss-color）。
+      建物や樹木の陰では戻りにくくなります。
+      見失っている間に進むのは 60 秒までで、そのあとは止まって待ち続けます。
+    + `loc` モードで戻らない場合は、地図と現在の環境が大きく違っていないか確認します。
+      いったん停止し、#tsuyo[地図を作ったときの経路上へロボットを戻してから]開始し直してください。
+  ],
+  verify: [
+    端末に `自己位置が戻りました (N 秒)` と表示され、走行が続くこと。
+  ],
+) <err-relocalize>
 
 == ビルド・セットアップに関するエラー <subsec-err-build>
 
@@ -4593,7 +4792,14 @@ ls -l scripts/start_server.sh
     [`Invalid JSON format in ...`], [@err-wp-json],
     [`Waypoint timeout (...s) exceeded. Skipping waypoint ...`], [@err-wp-timeout],
     [`Could not transform "base_link" to "map": ...`], [@err-tf-lost],
-    [`エラー: waypoint_managerが異常終了しました。15秒後に再試行します...`], [@err-wp-manager],
+    [`エラー: waypoint_managerが異常終了しました。ノードの終了後に再試行します...`], [@err-wp-manager],
+    [`Goal was rejected by action server. Retrying in ...`], [@err-goal-rejected],
+    [`Waiting for start command on /start_waypoint...`], [@err-wait-forever],
+    [`自己位置を見失いました. 戻るのを待ちます`], [@err-relocalize],
+    [`復旧を始めます (理由: ...)`], [@subsec-nav-recovery],
+    [`/obstacle_monitor/status` が `WAIT_BLOCKED`], [@err-obs-false-stop],
+    [`/obstacle_monitor/status` が `NO_SENSOR`], [@err-obs-nosensor],
+    [`obstacle_monitor.yaml に書き込めません`], [@err-obs-save],
     [`=== CSVファイルの最後まで処理しました。ループを再開します。 ===`], [@err-nav-loop],
   ),
   caption: [自律走行で表示されるメッセージ],

@@ -184,13 +184,15 @@ cat ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/data/<地図名>/init_
 ])
 #fstep(5, [経路をたどり始める], [
   `ウェイポイント追従を開始します: <経路名>.json` と表示され、
-  `waypoint_manager` が Nav2 に目標地点を 1 つずつ送り始めます。ここでロボットが動き出します。
+  `waypoint_manager` が Nav2 に目標地点を 1 つずつ送り始めます。ここでロボットが動き出します。\
+  `gnss` モードでは、その前に#tsuyo[初期化動作]として、
+  障害物を避けながらゆっくり前進します（@subsec-nav-recovery）。
 ])
 
 #warn[
   ⑤ で `waypoint_manager` が異常終了した場合、
-  `エラー: waypoint_managerが異常終了しました。15秒後に再試行します...`
-  と表示され、#tsuyo[15 秒のカウントダウンのあと自動的にやり直します]。
+  `エラー: waypoint_managerが異常終了しました。ノードの終了後に再試行します...`
+  と表示され、#tsuyo[走行関連のノードがすべて終了したことを確かめてから、自動的にやり直します]。
   これは繰り返し続くため、原因を直さない限り止まりません。
   止めたいときは @subsec-nav-stop の手順で停止してください。
 ]
@@ -246,9 +248,9 @@ Nav2システムおよびアクションサーバーの準備が完全に完了�
 #console(title: "waypoint_manager が異常終了して再試行しているときの端末")[```
 [ERROR] [nav2_waypoint_manager_executor]: Timeout waiting for TF from map to base_link \
 after 30.0 seconds. Shutting down.
-エラー: waypoint_managerが異常終了しました。15秒後に再試行します...
+エラー: waypoint_managerが異常終了しました。ノードの終了後に再試行します...
 ノードの終了を待っています...
-再起動待機中: 12 秒...
+ノードの終了を確認しました (4 秒)。2 秒待って次へ進みます。
 ```]
 
 #warn[
@@ -290,7 +292,7 @@ map_file,waypoint_file,nav_type,interval
 シナリオファイルの 1 行が 1 つの地図に対応し、上から順に処理されます。
 
 #v(3pt)
-#flow("地図Aで走行", "interval 秒待つ", "ノード終了", "15秒待つ", "地図Bで走行")
+#flow("地図Aで走行", "interval 秒待つ", "ノード終了", "終了を確認", "地図Bで走行")
 #v(6pt)
 
 + その行の地図・経路・走行モードで、単一マップ走行と同じ手順を実行します。
@@ -298,8 +300,9 @@ map_file,waypoint_file,nav_type,interval
   （マルチマップでは `waypoint_manager` は `--once` 付きで実行され、周回しません）。
 + シナリオファイルの `interval` で指定した秒数だけ待機します。
   端末には `次のマップまであと N 秒...` とカウントダウンが表示されます。
-+ 走行関連のノードをすべて終了し、さらに #tsuyo[約 15 秒]待ってから次の地図に移ります。
-  この待ち時間はノードが完全に終了するために必要なもので、短縮できません。
++ 走行関連のノードをすべて終了し、#tsuyo[終了したことを確かめてから]次の地図に移ります。
+  ノードの終了には通常数秒かかります。20 秒たっても終了しないノードは強制終了します。
+  終了を確かめたあと、センサとの接続を解放するために 2 秒待ちます。
 
 #warn[
   マルチマップ走行は、#tsuyo[シナリオファイルの最後まで行くと先頭に戻り、無限に繰り返します]。
@@ -314,6 +317,10 @@ map_file,waypoint_file,nav_type,interval
 
 #console(title: "地図が切り替わるときの端末")[```
 waypoint_managerが正常に完了しました。
+マップ map1 の処理が完了しました。
+次のマップの準備のため、ROSノードを終了します...
+ノードの終了を待っています...
+ノードの終了を確認しました (5 秒)。2 秒待って次へ進みます。
 ----------------------------------------------------
 マップの処理を開始します: map2
 ----------------------------------------------------
@@ -355,6 +362,8 @@ waypoint_managerが正常に完了しました。
     [水色の点], [いま見えているレーザの反射点（現在の周囲の様子）],
     [青い矢印の列], [経路（ウェイポイント）。文字は各地点の属性と許容誤差],
     [赤い矢印], [いま向かっている目標地点],
+    [経路に沿った緑・赤・黄の帯], [障害物を調べる範囲。赤のときは障害物で停止中（@subsec-obs-monitor）],
+    [右側の `Waypoint Start` パネル], [`wait` 地点の開始と、一時停止・再開のボタン（@subsec-nav-pause）],
     [左上の文字], [GNSS 精度と自己位置の種類（@im-overlay）],
     [左下の `Navigation 2` 欄], [Nav2 の状態、残り距離、経過時間、復帰動作の回数],
   ),
@@ -466,6 +475,12 @@ waypoint_managerが正常に完了しました。
     [`normal`], [（使わない）], [そのまま通過する。速度は通常速度に戻る],
     [`stop`], [停止時間 [s]], [その地点で指定秒数だけ停止し、その後再開する],
     [`slow`], [制限速度 [m/s]], [次の地点まで指定速度まで減速して走る],
+    [`wait`], [（使わない）],
+    [その地点で停止し、#tsuyo[開始の指示を受けるまで待つ]。
+     指示の出し方は @subsec-nav-pause を参照],
+    [`pass_through`], [徐行速度 [m/s]（0 以下なら制限なし）],
+    [次の地点まで、経路の左側の障害物を無視して徐行する。
+     枝葉が張り出した通路などで使う（@subsec-obs-zone）],
   ),
   caption: [経路の属性と動作],
 ) <tab-wp-attr>
@@ -474,10 +489,180 @@ waypoint_managerが正常に完了しました。
 `yaw_tolerance`（向きの許容誤差 [rad]）で判定されます。
 
 #note[
+  属性は、障害物を調べる範囲も決めます。
+  たとえば `pass_through` の区間では、経路の左側の障害物では止まりません。
+  属性ごとの範囲と、地点ごとに範囲を変える方法は @subsec-obs-zone を参照してください。
+]
+
+#note[
   `waypoint_manager` は、経路上で地点を#tsuyo[通り過ぎたことを検知すると自動的に次の地点へ切り替えます]。
   そのため、多少の行き過ぎでロボットが立ち往生することはありません。
   ただし `xy_tolerance` を極端に小さくすると、
   何度も同じ地点に近づき直そうとして進まなくなることがあります（@err-wp-stuck 参照）。
+]
+
+== 走行中の一時停止と再開 <subsec-nav-pause>
+
+走行中のロボットを止めて待たせる方法は 3 つあります。
+#tsuyo[走行をやめずに、あとから続きを走らせたい]ときに使います。
+
+#figure(
+  stable(
+    columns: (auto, 1fr, auto),
+    [*方法*], [*動作*], [*再開のしかた*],
+    [`wait` 属性の地点], [その地点に着いたら停止して待つ], [開始の指示],
+    [一時停止], [走行中の好きな場所で止める。止まる前に目指していた地点を覚えておく], [再開の指示],
+    [スキップ], [いま目指している地点を飛ばして、次の地点へ向かう], [—],
+  ),
+  caption: [走行を止めずに待たせる方法],
+) <tab-nav-pause>
+
+=== RViz2 のパネルから操作する
+
+自律走行中の RViz2 画面の右側には `Waypoint Start` パネルが表示されます。
+
+#capture-todo("F-06", [自律走行中の RViz2 画面の `Waypoint Start` パネル。
+  「WP \#N で待機中」と #btn[開始 (wait 解除)] ボタン、#btn[一時停止] #btn[再開] ボタンが写っているもの],
+  height: 40mm)
+
+#figure(
+  stable(
+    columns: (auto, 1fr),
+    [*ボタン*], [*働き*],
+    [#btn[開始 (wait 解除)]],
+    [`wait` 属性の地点で待機中のロボットを、次の地点へ進ませます。
+     待機中だけ押せます。パネルには「WP \#N で待機中」と表示されます],
+    [#btn[一時停止]],
+    [走行中のロボットをその場で止めます。
+     パネルには「一時停止中 (再開すると WP \#N へ向かいます)」と表示されます],
+    [#btn[再開]],
+    [一時停止する前に目指していた地点へ、走行を再開します],
+  ),
+  caption: [`Waypoint Start` パネルのボタン],
+) <tab-nav-panel>
+
+#note[
+  - `wait` の地点で待機している間は、一時停止はできません（パネルにその旨が表示されます）。
+  - 押してから 2 秒たっても状態が変わらない場合は、指示が届いていません。もう一度押してください。
+  - パネルに「waypoint_manager の状態を受信していません」と表示される場合は、
+    経路の追従がまだ始まっていません。
+]
+
+=== 端末から操作する
+
+RViz2 が使えないときは、端末から同じ指示を送れます。
+
+#terminal[```bash
+# wait の地点で待機中のロボットを進ませる
+ros2 topic pub --once /start_waypoint std_msgs/msg/Empty "{}"
+# 一時停止 / 再開
+ros2 topic pub --once /pause_waypoint std_msgs/msg/Empty "{}"
+ros2 topic pub --once /resume_waypoint std_msgs/msg/Empty "{}"
+# いま目指している地点を飛ばす
+ros2 topic pub --once /skip_waypoint std_msgs/msg/Empty "{}"
+```]
+
+#warn[
+  一時停止は Nav2 の目標をいったん取り消して待つため、#tsuyo[何分止めても走行は中断されません]。
+  一方、一時停止スイッチやモータの停止で止めた場合は、Nav2 の目標が残ったままになるため、
+  長く止めると Nav2 が目標を諦めて、やり直しの処理が始まります。
+  意図して長く止めるときは、一時停止を使ってください。
+]
+
+#danger[
+  一時停止・`wait` は#tsuyo[ソフトウェアの指示による停止]です。
+  人がロボットに近づいて作業するときは、必ず物理的な非常停止スイッチも押してください。
+]
+
+== 初期化動作と走行中の復旧 <subsec-nav-recovery>
+
+=== 初期化動作（`gnss` モード）
+
+`gnss` モードでは、走り始めの位置は GNSS と LIO の切り替えが安定するまで定まりません。
+そこで `waypoint_manager` は、自己位置の種類が `LIO (raw)` 以外になるまで、
+#tsuyo[点群を見て障害物を避けながら、ゆっくり前進します]（最高 0.3 m/s）。
+
+- 地図や経路は使わず、点群だけで進む向きを決めます。
+  障害物を避けたあとは、走り始めたときの進路の線に戻ります。
+- 進める向きがない場合は、その場で旋回できるときだけ旋回し、それもできなければ止まって待ちます。
+- 50 秒たっても切り替えが安定しない場合は、エラーで終了します（@err-switch-timeout）。
+
+切り替えが安定すると、初期化中に記録した障害物を消してから自律走行に移ります。
+このとき、ロボットが Nav2 の障害物地図の上で#tsuyo[動けない位置]（壁に近すぎるなど）にいれば、
+旋回と前進で抜け出してから走り出します。
+
+#note[
+  初期化動作の様子は、RViz2 の「Initial Motion (gnss switch)」で見られます。
+  検出した障害物が柱（赤・橙・黄）で、進もうとしている向きが水色の矢印で表示されます。
+]
+
+=== 走行中の復旧
+
+走行中に次のことが起きると、`waypoint_manager` は止まって復旧し、
+同じ地点への目標を送り直します。
+
+#figure(
+  stable(
+    columns: (auto, 1fr, auto),
+    [*できごと*], [*判定のしかた*], [*既定で復旧するモード*],
+    [スタックした],
+    [Nav2 が目標を諦めた、または 30 秒のあいだ目指す地点に 0.3 m 以上近づかない。
+     障害物で止まっている間（`WAIT_BLOCKED`）、`stop` / `wait` の地点、一時停止中は数えない],
+    [`gnss`],
+    [自己位置を見失った],
+    [`gnss`：自己位置の種類が `GNSS (switch)` / `LIO (switch)` 以外のまま 2 秒たった。\
+     `loc`：地図との照合が 3 回続けて失敗した],
+    [なし（設定で有効にできる）],
+  ),
+  caption: [走行中の復旧],
+) <tab-nav-recovery>
+
+- #tsuyo[スタックした]ときは、障害物の記録を消し、動けない位置なら抜け出してから走り出します。
+  同じ地点で 3 回抜け出しても進めないときは、目標の送り直しだけを続けます。
+- #tsuyo[自己位置を見失った]ときは、戻るまで待ちます。
+  `gnss` モードでは、待つ間も障害物を避けながら進みます（60 秒まで）。
+  見失っている間、RViz2 には `[RELOCALIZE]` と表示されます。
+
+#console(title: "スタックから復旧したときの端末（例）")[```
+[WARN] [nav2_waypoint_manager_executor]: ウェイポイント 5 へのゴールが ABORTED になりました (Nav2 のリカバリで抜け出せず)
+[WARN] [nav2_waypoint_manager_executor]: 復旧を始めます (理由: aborted, ウェイポイント 5)
+[INFO] [nav2_waypoint_manager_executor]: 抜け出しました
+[INFO] [nav2_waypoint_manager_executor]: 復旧しました. ウェイポイント 5 へのゴールを送り直します
+```]
+
+#note[
+  `loc` モードでは、既定ではどちらの復旧も行いません
+  （Nav2 が目標を諦めたときに、同じ地点への目標を送り直すだけです）。
+  有効にするには、`waypoint_manager` のパラメータ `recovery_in_localization_mode` を `true` にします。
+  `gnss` モードで自己位置を見失ったときの復旧は `lost_recovery_in_gnss_mode` で有効にします。
+  パラメータの一覧は @tab-pkg-wp-params を参照してください。
+]
+
+よく調整するパラメータを @tab-nav-recovery-params に示します。
+
+#figure(
+  stable(
+    columns: (auto, auto, 1fr),
+    [*パラメータ*], [*既定値*], [*意味*],
+    [`initialize_mode`], [`avoid`], [初期化動作。`avoid`：障害物を避けて進む / `straight`：直進のみ（従来の動作）],
+    [`initialize_cmd_vel_linear_x`], [0.3], [初期化動作の最高速度 [m/s]],
+    [`initialize_side_margin`], [0.4], [初期化動作で障害物から左右に空ける幅 [m]],
+    [`initialize_stop_distance`], [0.6], [前方の空きがこれ未満の向きには進まない [m]],
+    [`initialize_escape_costmap`], [`True`], [初期化後、動けない位置なら抜け出す],
+    [`recovery_enable`], [`True`], [走行中の復旧を行う],
+    [`lost_recovery_in_gnss_mode`], [`False`], [`gnss` モードで自己位置を見失ったときも復旧する],
+    [`recovery_in_localization_mode`], [`False`], [`loc` モードでも復旧する],
+    [`stuck_time` / `stuck_distance`], [30.0 / 0.3], [スタックとみなす時間 [s] と距離 [m]],
+    [`stuck_max_retries`], [3], [同じ地点で抜け出しを試す回数],
+    [`relocalize_timeout`], [60.0], [見失っている間に障害物を避けて進む時間の上限 [s]],
+  ),
+  caption: [初期化動作と復旧の主なパラメータ],
+) <tab-nav-recovery-params>
+
+#note[
+  パラメータは、#path[scripts/navigation/nav_single_map.sh]（マルチマップでは `nav_multi_map.sh`）の
+  `ros2 run waypoint_manager waypoint_manager ... --ros-args` の行に
+  `-p <名前>:=<値>` を追加して変更します。
 ]
 
 == 停止のしかた <subsec-nav-stop>
