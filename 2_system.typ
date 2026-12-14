@@ -262,8 +262,10 @@ ROS 2 では、「どの位置がどの基準から見た位置か」を #tsuyo[
     [`map`], [地図の原点。地図を作ったときの基準点],
     [`odom`], [LIO の 3 次元位置を平面に落とした座標系。Nav2 が使う],
     [`lio_odom`], [LIO（LiDAR 慣性オドメトリ）が出す 3 次元の座標系],
-    [`base_link`], [ロボット本体。RSF（LiDAR）の位置と一致させている],
-    [`yvt`], [RSF の LiDAR そのもののフレーム],
+    [`base_link`], [ロボット本体の基準点。車体の寸法（Nav2 の `footprint` など）はここから測る。
+                    サンプルのロボットでは、左右の駆動輪の車軸の中央の真下、床から 0.068 m の高さ],
+    [`yvt`], [RSF の LiDAR そのもののフレーム。`base_link` からの取り付け位置は
+              URDF（#path[urdf/wizurg.xacro]）に書く（@subsec-obs-mount）],
   ),
   caption: [主な座標系],
 ) <tab-frames>

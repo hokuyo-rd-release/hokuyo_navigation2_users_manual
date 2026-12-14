@@ -417,7 +417,7 @@ ROS 2 の自律走行スタック Nav2 を、本システムの構成で動か�
     [地図の原点], [2D 地図と 3D 地図の原点が一致していること],
     [`map` → `lio_odom`], [3 次元での位置姿勢],
     [`map` → `odom`], [上記を平面に投影したもの（Nav2 が使用）],
-    [`base_link`], [RSF（LiDAR）の位置と一致させる],
+    [`base_link`], [ロボット本体の基準点。RSF（`yvt`）までの取り付け位置は URDF に書く（@subsec-obs-mount）],
     [オドメトリ], [#tsuyo[LIO のみ]。車輪オドメトリは使用しません（@subsec-tf）],
   ),
   caption: [`lio_nav2_bringup` の前提となる座標系],
