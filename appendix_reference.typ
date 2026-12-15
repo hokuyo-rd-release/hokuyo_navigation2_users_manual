@@ -29,9 +29,9 @@
     [2], [`pointcloud_topic`], [`/hokuyo3d/hokuyo_cloud2`],
     [点群のトピック名（p2o、lio_raw）],
 
-    [3], [`lio_topic`], [`/rsf/lio_imu_rate_odom`],
+    [3], [`lio_topic`], [`/rsf/lio_lidar_rate_odom`],
     [LIO のトピック名（p2o、lio_raw）。
-     `/rsf/lio_lidar_rate_odom` も選べる（@tab-lio-topics）],
+     `/rsf/lio_imu_rate_odom` も選べる（@tab-lio-topics）],
 
     [4], [`run_lio`], [`true`],
     [本パッケージでは使用しません（拡張用）],
@@ -43,9 +43,9 @@
     [6], [`imu_topic`], [`/imu/data`],
     [IMU のトピック名（p2o の IMU 補正モード）],
 
-    [7], [`slam_mode`], [`p2o`],
-    [`gravity` にすると IMU 補正モード。
-     それ以外の文字列なら GNSS 補正モード（p2o）],
+    [7], [`slam_mode`], [`gnss`],
+    [`gnss`（GNSS 補正）・`gravity`（IMU 補正）・`pseudo_z0`（GNSS なしで軌跡を平面に投影）。
+     GUI の設定チェックでは、これ以外の値はエラー（p2o）],
 
     [8], [`pc_save_distance`], [`1.0`],
     [点群を地図へ足し込む間隔 [m]。p2o と lio_raw で同じ意味。
@@ -96,7 +96,7 @@
 
     [22], [`fix_rate`], [`40`],
     [GNSS 補正を行う最低 fix 率 [%]。
-     これを下回ると Z 軸拘束に切り替わる（p2o）],
+     これを下回ると地図作成を中止する（p2o の gnss モード）],
   ),
   caption: [地図作成コンフィグの全パラメータ],
 ) <tab-ref-mapping-params>

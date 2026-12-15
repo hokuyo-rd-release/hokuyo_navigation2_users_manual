@@ -141,7 +141,9 @@ GUIアプリケーション画面は、主にメイン画面、3D Viewer、Vizan
       [ロボット停止 \ Map Viewer \ 障害物検出設定],
 
       [マッピングモード],
-      [マッピング処理を実行中の状態],
+      [マッピング処理を実行中の状態。
+       #tsuyo[p2o・lio_raw・pcd2pgm は、実行中も表示が「停止モード」のまま]で、
+       処理の様子は実行した画面の「実行ログ」で確かめます（@subsubsec-mapping-log）],
       [ロボット停止 \ Map Viewer \ 障害物検出設定],
 
       [自律走行モード],
@@ -150,43 +152,17 @@ GUIアプリケーション画面は、主にメイン画面、3D Viewer、Vizan
 
       [サーバ接続なし],
       [GUI サーバに接続できていない状態。
-       サーバが停止しているか、起動端末を閉じてしまった場合に表示されます],
+       サーバが停止しているか、起動端末を閉じてしまった場合に表示されます。
+       ボタンは押せるように見えますが、押しても動きません],
       [—],
     ),
     caption: [「現在のモード」の表示],
   ) <tab-gui-modes>
 
-  実際の画面を @im-gui-modes に示します。
+  停止モードの画面は @sub3 のとおりで、すべてのボタンが押せる色（青・赤・緑・紫）で表示されます。
+  停止モード以外のモードでは、上部の文字が @tab-gui-modes の「表示」の欄の文言に変わり、
+  #tsuyo[一部のボタンが灰色になります]（下の注を参照）。
   #tsuyo[ボタンの色と、上部の文字の両方で状態が分かります。]
-
-  #figure(
-    grid(
-      columns: (1fr, 1fr, 1fr, 1fr, 1fr),
-      gutter: 4pt,
-      [#figure(
-        image("img/g_main_stopped.png", width: 100%),
-        caption: [停止モード],
-      ) <sub-mode-stopped>],
-      [#figure(
-        image("img/g_main_ctrl.png", width: 100%),
-        caption: [手動操作モード],
-      ) <sub-mode-ctrl>],
-      [#figure(
-        image("img/g_main_mapping.png", width: 100%),
-        caption: [マッピングモード],
-      ) <sub-mode-mapping>],
-      [#figure(
-        image("img/g_main_running.png", width: 100%),
-        caption: [自律走行モード],
-      ) <sub-mode-running>],
-      [#figure(
-        image("img/g_main_noserver.png", width: 100%),
-        caption: [サーバ接続なし],
-      ) <sub-mode-noserver>],
-    ),
-    caption: [「現在のモード」ごとのメイン画面。
-              停止モード以外では 4 つのボタンが灰色になる],
-  ) <im-gui-modes>
 
   #note[
     停止モード以外では、誤操作を防ぐために
@@ -258,16 +234,20 @@ GUIアプリケーション画面は、主にメイン画面、3D Viewer、Vizan
   「Vizanti」は、ROS 1/ROS 2のトピックをウェブ上で可視化するためのツールです。2D地図/経路(以下waypointと呼ぶ)の表示、rosbagの取得などが可能です。
 
   #figure(
-    image("img/4.png", width: 55%),
+    image("img/viz_overview.png", width: 70%),
     caption: [Vizanti],
   ) <sub4>
 
-/ 3D Viewer: @sub3 の 「Map Viewer」をクリックすると、@sub5 に示す「3D Viewer」が表示されます。
-  「3D Viewer」は、地図、2D地図の表示とwaypointの編集をするためのツールです。3次元上に3D地図・2D地図・2D経路(waypoint)を重ねて表示可能です。
+/ Map Viewer（3D Viewer）: @sub3 の 「Map Viewer」をクリックすると、@sub5 に示す「Map Viewer」が新しいタブで表示されます。
+  3次元上に3D地図・2D地図・2D経路(waypoint)を重ねて表示し、次の作業ができます。
   表示可能なファイル形式は、pcd, pgm(yaml必須), json形式の waypoint のみです。
+  - 経路（waypoint）の編集（@sec-waypoint）
+  - 自律走行の初期位置の設定（@subsec-viewer-initpose）
+  - 2D 地図の作り直し（プレビュー付き）とブラシでの手直し（@subsec-2dmap-params、@subsec-2dmap-edit）
+  - Google の航空写真・3D との重ね合わせと、それを使った地図の作成（@subsec-viewer-google、@subsec-viewer-google-map）
 
   #figure(
-    image("img/5.png", width: 50%),
+    image("img/5.png", width: 70%),
     caption: [3D Viewer],
   ) <sub5>
 
@@ -275,31 +255,29 @@ GUIアプリケーション画面は、主にメイン画面、3D Viewer、Vizan
   自律走行中に障害物で止まる範囲を、ロボットの 3D モデルの上に描きながら設定する画面です。
   詳細は @subsec-obs-gui を参照してください。
 
-/ ファイル管理: 過去に作成したデータの管理を行う画面です。不要になった古い地図やwaypointを削除したり、名前を変更したりできます。詳細に関しては、@sec-config を参照してください。
+/ ファイル管理: 過去に作成したデータの管理を行う画面です。不要になった古い地図やwaypointを削除したり、名前を変更したり、設定ファイルを編集したりできます。詳細に関しては、@sec-files と @sec-config を参照してください。
 
 #figure(
-  image("img/6.png", width: 55%),
+  image("img/g_popup_filemgmt.png", width: 55%),
   caption: [ファイル管理],
 ) <sub6>
 
 == 実行を開始したときの画面 <subsec-gui-started>
 
-#btn[データ取得]、マッピング、自律走行を開始すると、
+#btn[データ取得]、自律走行を開始すると、
 それぞれ @im-gui-started の画面が新しいタブに表示されます。
+マッピング（p2o・lio_raw）と 2D 地図変換では、この画面は出ず、
+実行した画面の中に進み具合と「実行ログ」が表示されます（@sec-mapping）。
 #tsuyo[この画面が出れば、処理の起動までは成功しています。]
 
 #figure(
   grid(
-    columns: (1fr, 1fr, 1fr),
+    columns: (1fr, 1fr),
     gutter: 6pt,
     [#figure(
       image("img/g_msg_ctrl.png", width: 100%),
       caption: [データ取得の開始],
     ) <sub-msg-ctrl>],
-    [#figure(
-      image("img/g_msg_mapping.png", width: 100%),
-      caption: [マッピングの開始],
-    ) <sub-msg-mapping>],
     [#figure(
       image("img/g_msg_nav.png", width: 100%),
       caption: [自律走行の開始],
@@ -310,12 +288,13 @@ GUIアプリケーション画面は、主にメイン画面、3D Viewer、Vizan
 
 #warn[
   #tsuyo[この画面は「起動を指示した」ことしか意味しません。]
-  処理が正しく進んでいるかは、同時に開く#tsuyo[端末の表示]で確認してください。
+  処理が正しく進んでいるかは、同時に開く#tsuyo[端末の表示]（マッピングでは「実行ログ」）で確認してください。
   端末が 1 つも開かない場合は @err-noterm を参照してください。
 ]
 
 #note[
-  これらのタブは、内容を確認したら閉じてかまいません。
+  これらのタブは、2 秒ほどで自動的に閉じ、メイン画面が更新されます。
+  閉じない場合は、手で閉じてかまいません。
   #tsuyo[ただし、処理を実行している端末は閉じないでください。]
   閉じると処理が途中で止まります。
 ]
@@ -340,23 +319,14 @@ GUIアプリケーション画面は、主にメイン画面、3D Viewer、Vizan
 
 === エラーはどこに表示されるか <subsubsec-gui-flash>
 
-GUI での操作に失敗すると、@im-gui-flash のように
+GUI での操作に失敗すると、
 #tsuyo[画面の上部に色の付いた帯]でメッセージが表示されます。
+たとえば、マッピング後にダウンロードしようとした地図ファイルが見つからないときは、
+赤い帯に「エラー: 指定されたマップファイル "（ファイル名）" が（フォルダ）に見つかりません。」と表示されます。
 #tsuyo[エラーが出たときは、まずこの帯の文言を読んでください。]
 そのままの文言で @sec-trouble から探すのが最短です。
 
-#figure(
-  image("img/g_flash_error.png", width: 88%),
-  caption: [操作に失敗したときの表示（赤い帯がエラーメッセージ）],
-) <im-gui-flash>
-
-4 色の帯が実際にどう見えるかを @im-gui-flash-colors に示します。
-#tsuyo[上から順に、赤・黄・青・緑]です。
-
-#figure(
-  image("img/g_flash_colors.png", width: 100%),
-  caption: [4 種類の帯の表示例（実際の画面と同じ配色）],
-) <im-gui-flash-colors>
+帯の色は赤・黄・青・緑の 4 種類で、色ごとの意味は @tab-gui-flash-colors のとおりです。
 
 #figure(
   stable(

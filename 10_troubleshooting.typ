@@ -352,7 +352,7 @@ rosapi_msgs.srv.TopicsForType_Response(topics=['/hokuyo3d/hokuyo_cloud2'])
   level: "info",
   symptom: [
     ファイル管理でファイル名をダブルクリックして変更しようとすると、
-    赤い帯にメッセージが出て変更できない。
+    ブラウザのダイアログに「エラー: …」とメッセージが出て変更できない。
   ],
   shown: [
     次のいずれかが表示されます。
@@ -384,6 +384,8 @@ rosapi_msgs.srv.TopicsForType_Response(topics=['/hokuyo3d/hokuyo_cloud2'])
 #warn[
   地図の名前を変更するときは、#tsuyo[`.pcd` `.pgm` `.yaml` の3つと、
   `data/<地図名>/` フォルダをすべて同じ名前にそろえる]必要があります。
+  マップ管理で 1 つ変えると 3 つはまとめて変わりますが、
+  `.yaml` の中の `image:` と `data/<地図名>/` は手で直す必要があります（@subsec-files-map）。
   片方だけ変更すると自律走行で使えなくなります（@err-map-name、@err-init-pose）。
 ]
 
@@ -393,16 +395,18 @@ rosapi_msgs.srv.TopicsForType_Response(topics=['/hokuyo3d/hokuyo_cloud2'])
   level: "warn",
   symptom: [
     Map Viewer でファイルを選んで #btn[選択した要素をロード] を押しても、
-    何も表示されない。または赤い帯・黄色い帯にメッセージが出る。
+    何も表示されない。または画面左上や中央にメッセージが出る。
   ],
   shown: [
-    次のいずれかが表示されます。
+    画面左上（または中央）に、次のいずれかが表示されます。
     #terminal[```text
-エラー: マップファイル "xxxx.pcd" がサーバに見つかりません。
-警告: YAMLファイル "xxxx.yaml" の読み込みに失敗しました。
-警告: Waypointファイル "xxxx.json" の読み込みに失敗しました。
-エラー: 表示するマップ名が指定されていません。
+PCDロード失敗: ファイルが見つかりません。ステータス: 404
+YAMLロード失敗: ...
+PGMロードエラー: ...
+Waypointロード失敗: ...
 ```]
+    URL にマップ名を付けて開いた場合は、画面上部の帯に
+    「エラー: マップファイル "xxxx.pcd" がサーバーに見つかりません。」などと出ます。
   ],
   cause: [
     指定したファイルが存在しないか、中身が壊れています。\
@@ -627,14 +631,15 @@ cat ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/map/<地図名>.yaml
   id: "E-116",
   level: "warn",
   symptom: [
-    Map Viewer に地図は出るが、経路（色付きの矢印）が表示されない。
+    Map Viewer に地図は出るが、経路（色付きの球と黄色の矢印）が表示されない。
   ],
   cause: [
     経路ファイル（`.json`）が無いか、テキスト編集で壊れています。
   ],
   fix: [
     + ファイルの有無を確認します。
-      #tsuyo[地図と同じ名前]である必要があります。
+      Map Viewer では地図と違う名前の経路も読み込めますが、
+      #tsuyo[自律走行では地図と同じ名前]である必要があります。
 
       #terminal[```bash
 ls ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/waypoints/
@@ -653,11 +658,44 @@ python3 -m json.tool \
 ) <err-wp-load>
 
 #errorcard(
+  [Map Viewer に Google の航空写真・3D が表示されない、または位置がずれる],
+  id: "E-120",
+  level: "info",
+  symptom: [
+    「Google 背景」パネルの「表示:」が選べない。選んでも何も表示されない。
+    または、地図と写真の位置がずれる、3D の地面が浮いている・沈んでいる。
+  ],
+  shown: [
+    #terminal[```text
+Google Maps の API キーが未設定です。環境変数 GOOGLE_MAPS_API_KEY か、
+GUI フォルダの google_maps_api_key.txt にキーを書いてから...
+原点が既定値 (35.0,135.0,40.0) のままです。GNSS を使わずに作った地図のため...
+```]
+  ],
+  cause: [
+    - API キーが設定されていない、または Map Tiles API が有効になっていない
+    - キーの HTTP リファラの制限に、GUI を開いているアドレスが含まれていない
+    - インターネットにつながっていない
+    - 地図の原点（`init_lat_lon_alt.txt`）が既定値のまま（GNSS を使わずに作った地図）
+    - 原点の高度と Google の高さの基準が合っていない（3D の上下のずれ）
+  ],
+  fix: [
+    + API キーを設定します（@subsubsec-viewer-google-key）。ファイルに書いた場合は Map Viewer を開き直します。
+    + Google Cloud Console で、キーの制限に GUI のアドレス（例 `http://192.168.0.10:5050/*`、HTTPS なら `https://...`）が入っているか確かめます。
+    + 原点が既定値の地図は、「原点を手入力する」などで原点を決めます（@tab-viewer-origin）。
+    + 3D が浮く・沈む場合は、平らな地面を画面の中心にして #btn[画面中心の地面に高さを合わせる] を押します。
+    + 「デバイスの現在地を原点にする」が使えない場合は、GUI を HTTPS か localhost で開いているか確かめます。
+  ],
+  verify: [地図の下に航空写真や 3D が表示され、道路や建物と地図が重なること。],
+) <err-viewer-google>
+
+#errorcard(
   [「ダウンロード用のファイルが見つかりません。」],
   id: "E-117",
   level: "info",
   symptom: [
-    ファイル管理から地図や rosbag をダウンロードしようとすると失敗する。
+    マッピングや 2D 地図変換の完了画面、ROS Bag フィルタの完了画面からダウンロードしようとすると失敗する。
+    （ファイル管理の画面にはダウンロードのボタンはありません。@subsec-files-map）
   ],
   shown: [
     #console(title: "ブラウザ上部の表示")[```
@@ -1222,9 +1260,9 @@ cd ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/scripts
 === 「エラーが出ないのに失敗している」場合 <subsubsec-mapping-silent>
 
 #danger[
-  マッピング処理には、#tsuyo[失敗しても途中で止まらず、
-  最後まで進んでしまう経路がいくつかあります]。
-  次のような場合は、端末に赤い文字が出ていなくても失敗しています。
+  1.1.0 のマッピングは、地図のファイルができなかった場合は「処理が失敗しました。」と表示します。
+  ただし、#tsuyo[地図ができても中身がほとんどない]ことはあります。
+  次のような場合は、失敗の表示が出ていなくても作り直しが必要です。
 
   - 端末がすぐに閉じた、または何も表示されずに終わった
   - `map/` に `.pcd` ができていない
@@ -1374,39 +1412,35 @@ ros2 bag info ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/rosbag/<rosb
 ) <err-p2o-optfail>
 
 #errorcard(
-  [「fix トピックの共分散のfix率が ...% です。」と表示される],
+  [「fix率が fix_rate (N%) を下回ったため、処理を中止します」と表示される],
   id: "E-305",
-  level: "info",
+  level: "error",
   symptom: [
-    p2o の実行時に上記が表示され、続けて
-    「Fix率が低いため、Z軸拘束(擬似観測)を追加してSLAMを続行します。」と表示される。
+    gnss モードの p2o の実行時に上記が表示され、地図ができずに終了する。
   ],
   shown: [
-    #console(title: "マッピングの端末")[```
+    #console(title: "マッピングの実行ログ")[```
 fix トピックの共分散のfix率が 12.5% です。gnss_cov_threの値を大きくしてください。
-Fix率が低いため、Z軸拘束(擬似観測)を追加してSLAMを続行します。
+Error: fix率が fix_rate (30%) を下回ったため、処理を中止します。
+       gnss_cov_thre の値を大きくするか、slam_mode を pseudo_z0 にしてください。
 ```]
   ],
   cause: [
-    #tsuyo[処理は続行されます。エラーではありません。]\
-    設定した精度のしきい値（`gnss_cov_thre`）を満たす GNSS データの割合が、
-    `fix_rate` で指定した割合を下回ったため、
-    GNSS による補正の代わりに「高さを 0 に固定する」補正に切り替わったことを知らせています。\
-    地図は作られますが、GNSS 補正が効いていないぶん、
-    長距離では水平方向の精度が落ちる場合があります。
+    設定した精度のしきい値（`gnss_cov_thre`）を満たす GNSS データの割合（fix 率）が、
+    `fix_rate` で指定した割合を下回りました。
+    GNSS 補正が十分に効かないため、地図作成を中止しています。\
+    「Error: GNSSのfix率を計算できませんでした。」と出る場合は、`gnss_topic` が rosbag にないか、
+    fix のメッセージがありません（@err-topic-gnss）。
   ],
   fix: [
-    そのままで問題ない場合は、対処は不要です。
-    GNSS 補正を効かせたい場合は次を試します。
     + 地図作成コンフィグの `gnss_cov_thre` を大きくします
       （例 `0.01` → `0.1`）。ゆるい精度のデータも使うようになり、fix 率が上がります。
       ただし、精度の悪いデータを取り込むため、地図が歪む可能性もあります。
-    + 逆に `fix_rate` を下げて、より低い fix 率でも GNSS 補正を行うようにします。
+    + `fix_rate` を下げて、より低い fix 率でも GNSS 補正を行うようにします。
+    + GNSS をあきらめる場合は、`slam_mode` を `pseudo_z0` にします（軌跡を平面に投影して反りを抑えます）。
+      屋内では `gravity` も使えます（@tab-mapping-choose）。
     + 根本的には#tsuyo[受信環境の良い場所でデータを取り直す]のが最も確実です。
       詳細な fix 率は `gnss_log/<地図名>_gnss_cov_<しきい値>.csv` で確認できます。
-    + 屋内など GNSS がそもそも使えない環境では、
-      地図作成コンフィグの `slam_mode` を `gravity` にして
-      IMU 補正モードで作成するか、`lio_raw` モードを使ってください。
   ],
   verify: [`map/` に `<地図名>.pcd` ができること。],
 ) <err-fix-rate>
@@ -1517,14 +1551,13 @@ df -h ~
     ブラウザに「処理を続行中です...」と表示されたまま、何分たっても完了しない。
   ],
   cause: [
-    ブラウザ側は#tsuyo[完了の目印となるファイルができるのを待っているだけ]です。
-    実際の処理は別の端末で動いており、そちらが失敗して止まっていると、
-    ブラウザは待ち続けます。
+    処理が異常終了した場合は、ブラウザに「処理が失敗しました。」と表示されます。
+    「処理中」のままの場合は、#tsuyo[処理がまだ続いているか、途中で止まって進んでいない]状態です。
   ],
   fix: [
-    + #tsuyo[マッピングを実行している端末を確認してください。]
-      画面下のタスクバーから、最小化された端末を開きます。
-    + 端末にエラーが出ていれば、本節の該当する項目で対処します。
+    + #tsuyo[画面の「実行ログ」欄を確認してください]（@subsubsec-mapping-log）。
+      PC に画面がある場合は、画面下のタスクバーから最小化された端末も開けます。
+    + エラーが出ていれば、本節の該当する項目で対処します。
     + 端末で処理が進んでいる場合は、そのまま待ってください。
       rosbag のサイズによっては数分以上かかります。
     + 端末が既に閉じている場合は、処理が異常終了しています。
@@ -1628,21 +1661,20 @@ bash scripts/mapping/hokuyo_slam.bash <rosbag名> <地図名> "" "" "" ""
 ) <err-mapping-nostart>
 
 #errorcard(
-  [「トピック同期」が実行できない],
+  [マッピングの画面に「filter」「sync」のボタンがない],
   id: "E-312",
   level: "info",
   symptom: [
-    マッピング画面から「同期（sync）」を選ぶと、
-    `No such file or directory` と表示されて終了する。
+    以前の説明書にあった「filter」「sync」のボタンが、マッピングの画面にない。
   ],
   cause: [
-    この機能が呼び出す `scripts/mapping/sync_topic.bash` は、
-    #tsuyo[現在のバージョンには含まれていません]。
-    GUI 側に選択肢だけが残っている状態です。
+    1.1.0 では、マッピングの画面のボタンは p2o・lio_raw・pcd2pgm の 3 つだけです。
+    トピック同期（sync）の機能は削除されました。
   ],
   fix: [
-    この機能は使用しないでください。
-    マッピングは #btn[p2o] または #btn[lio_raw] から実行します。
+    + マッピングは #btn[p2o] または #btn[lio_raw] から実行します。
+    + rosbag の中身は、マッピングの「ROS Bag 処理設定」画面で確かめられます（@subsec-mapping-check）。
+    + ROS Bag フィルタは、URL から開くと使えます（@subsec-files-bagtools）。
   ],
   verify: [—],
 ) <err-sync-missing>
@@ -1951,13 +1983,14 @@ head -2 ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/data/<地図名>/c
     ... が見つかりません。」と表示される。
   ],
   cause: [
-    マッピングのスクリプトは、#tsuyo[途中で失敗しても最後まで実行を続け、
-    完了フラグを作ってしまいます]。
-    そのため GUI は「完了した」と判断しますが、実際には地図ができていません。\
+    完了フラグはできたのに、地図のファイルがない状態です。
+    1.1.0 のマッピングは、地図ができたことを確かめてから完了フラグを作るため、
+    ふだんは「処理が失敗しました。」と表示されます。
+    この表示が出る場合は、完了後に地図のファイルが消されたか、移されたなどが考えられます。
     本当の原因は、その手前のどこかの段階にあります。
   ],
   fix: [
-    + #tsuyo[マッピングを実行した端末を開き、上へスクロールしてください。]
+    + #tsuyo[画面の「実行ログ」を上へスクロールしてください]（@subsubsec-mapping-log）。
       最初に出たエラーが本当の原因です。
     + よくある根本原因は次のとおりです。上から順に確認してください。
       - トピック名の不一致 → @err-p2o-stdout
@@ -2113,12 +2146,12 @@ Error: dump_p2o_with_imufilter_hokuyo_lio.py failed.
 ) <err-lioraw-arg>
 
 #errorcard(
-  [lio_raw が成功したように見えるのに地図が空],
+  [lio_raw で地図ができない・地図が空],
   id: "E-326",
   level: "danger",
   symptom: [
-    エラーは出ず「完了しました」と表示されるが、
-    3D Viewer で開くと何も表示されない。または経路ファイルが空になる。
+    「Error: LIO-RAW mapping failed. No map file was created.」と出て失敗する。
+    または、完了はしたが 3D Viewer で開くとほとんど何も表示されない、経路ファイルが空になる。
   ],
   shown: [
     #console(title: "マッピングの端末")[```
@@ -2127,8 +2160,9 @@ Warning: All waypoints were filtered out or removed during stabilization.
 ```]
   ],
   cause: [
-    次のいずれかです。いずれも#tsuyo[異常終了として扱われないため、
-    完了フラグが作られます]。
+    次のいずれかです。点群が 1 つも保存されなかった場合はエラーで終了しますが、
+    少しだけ保存された場合は#tsuyo[完了と表示されます]。
+    多くはマッピング画面の設定チェック（@subsec-mapping-check）で ⛔ として事前に分かります。
     - #tsuyo[`orig_frame` / `target_frame` が LIO トピックと一致していない]
       （最も多い原因。@err-frame-mismatch）
     - #tsuyo[`pointcloud_topic` が rosbag に存在しない]（@err-frame-mismatch）
@@ -2203,36 +2237,36 @@ rm ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/map/test.tmp
 === 設定ミスによる異常終了と無言の失敗 <subsubsec-err-mapping-config>
 
 コンフィグの値を間違えたときに何が起きるかを @tab-mapping-misconfig にまとめます。
-#tsuyo[多くの場合「完了しました」と表示されるため、
-端末の途中に出るメッセージを見ないと失敗に気付けません。]
+トピック名と座標系の誤りの多くは、実行前の設定チェック（@subsec-mapping-check）で ⛔ として分かります。
+実行した場合は、実行ログの途中に次の手がかりが出ます。
 
 #figure(
   stable(
-    columns: (auto, 1fr, auto, auto),
-    [*間違えた項目*], [*端末に最初に出る手がかり*], [*完了表示*], [*参照*],
+    columns: (auto, 1fr, auto),
+    [*間違えた項目*], [*実行ログに出る手がかり*], [*参照*],
     [`pc_save_distance` / \ `wp_save_distance` \ が数字でない],
     [`エラー: ... に数値として読めない値が指定されました`],
-    [出る], [@err-savedist-nan],
+    [@err-savedist-nan],
 
     [`pointcloud_topic`（p2o）],
     [`Topic '...' not found in bag file.`],
-    [出る], [@err-topic-pc],
+    [@err-topic-pc],
 
     [`lio_topic`（p2o）],
     [`can't open file: data/<地図名>/center_utm.txt`],
-    [出る], [@err-topic-lio],
+    [@err-topic-lio],
 
-    [`gnss_topic`（p2o）],
-    [`Error (ROS 2): Topic '...' not found in '...'`],
-    [#tsuyo[出ない]], [@err-topic-gnss],
+    [`gnss_topic`（p2o、gnss モード）],
+    [`Error: GNSSのfix率を計算できませんでした。処理を中止します。`],
+    [@err-topic-gnss],
 
     [`pointcloud_topic`（lio_raw）],
     [`No point clouds were saved due to filtering or empty data.`],
-    [出る], [@err-frame-mismatch],
+    [@err-frame-mismatch],
 
     [`orig_frame` / `target_frame`（lio_raw）],
-    [同上（#tsuyo[それ以外に手がかりが無い]）],
-    [出る], [@err-frame-mismatch],
+    [`Warning: Skipped N odometry messages ...` と同上],
+    [@err-frame-mismatch],
   ),
   caption: [設定を間違えたときに起きること],
 ) <tab-mapping-misconfig>
@@ -2411,26 +2445,25 @@ ls ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/data/<地図名>/
   id: "E-331",
   level: "danger",
   symptom: [
-    p2o マッピングを開始しても、端末がすぐ止まって何も進まない。
-    ブラウザは「処理中」のまま終わらない。
+    p2o マッピング（gnss モード）を開始すると、すぐに失敗する。
   ],
   shown: [
-    #console(title: "マッピングの端末")[```
-Found ROS 2 bag file (prioritized): .../2026-08-07-14-27-demo-site_0.mcap
+    #console(title: "マッピングの実行ログ")[```
 Error (ROS 2): Topic '/wrong/fix' not found in '.../2026-08-07-14-27-demo-site_0.mcap'.
-cat: gnss_log/<地図名>_gnss_cov_0.01.csv: No such file or directory
+Error: GNSSのfix率を計算できませんでした。処理を中止します。
+       gnss_topic (/wrong/fix) が rosbag に記録されているか確認してください。
+       GNSS が使えない環境では slam_mode を pseudo_z0 にしてください。
 ```]
   ],
   cause: [
     `gnss_topic` に書いた名前が rosbag に存在しません。
 
-    p2o は最初に GNSS の品質を調べますが、その結果ファイルが作られないため、
-    #tsuyo[それ以降の処理そのものが実行されません]。
-    完了フラグも作られないため、ブラウザは終了を検知できません。
+    p2o は最初に GNSS の品質（fix 率）を調べますが、計算できないため、処理を中止します。
+    マッピング画面の設定チェックでも ⛔ として表示されます。
   ],
   fix: [
-    + ブラウザの「処理中」のタブを閉じます。
     + rosbag に実在する GNSS のトピック名を確認します。
+      マッピングの「ROS Bag の内容」（@tab-mapping-baginfo）でも確かめられます。
 
       #terminal[```bash
 cd ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2
@@ -2440,7 +2473,7 @@ ros2 bag info rosbag/<rosbag名>
       多くの場合 `/fix` です。
     + 設定ファイルの `gnss_topic` を、その名前に直します。
     + GNSS を使わずに地図を作りたい場合は、
-      `slam_mode` を `lio_raw` にするか、
+      `slam_mode` を `pseudo_z0` か `gravity` にするか、
       #btn[lio_raw] モードでマッピングしてください（@subsec-mapping-choose）。
   ],
   verify: [
@@ -2450,13 +2483,12 @@ ros2 bag info rosbag/<rosbag名>
 ) <err-topic-gnss>
 
 #errorcard(
-  [フレーム名の指定ミスで、何のエラーも出ずに空の地図ができる（lio_raw）],
+  [フレーム名の指定ミスで、地図ができない（lio_raw）],
   id: "E-332",
   level: "danger",
   symptom: [
-    lio_raw マッピングが正常に終わったように見えるのに、
-    #path[map/] に `.pcd` がまったく作られていない。
-    経路（`.json`）だけはできている。
+    lio_raw マッピングが「Error: LIO-RAW mapping failed. No map file was created.」で失敗する。
+    #path[map/] に `.pcd` が作られていない。
   ],
   shown: [
     #console(title: "マッピングの端末")[```
@@ -2480,10 +2512,10 @@ LIO-RAW処理とPCDファイル抽出が完了しました。
     LIO トピックの中身と一致していません。
 
     lio_raw は、位置情報の座標系名がこの 2 つと一致する場合にだけ点群を保存します。
-    一致しない場合、#tsuyo[警告もエラーも出さずに]すべての点群を捨てます。
-    残るのは
-    `No point clouds were saved due to filtering or empty data.`
-    という 1 行だけです。
+    一致しない場合はすべての点群を捨て、
+    `Warning: Skipped N odometry messages ...` や
+    `No point clouds were saved due to filtering or empty data.` を出したあと、エラーで終了します。
+    マッピング画面の設定チェック（@subsec-mapping-check）でも、座標系の食い違いが ⛔ として表示されます。
 
     `pointcloud_topic` を間違えた場合も、同じ 1 行だけが出ます。
   ],
@@ -3173,7 +3205,7 @@ Error: Filtered point cloud is empty, cannot create map.
 map_file,waypoint_file,nav_type,interval
 ```]
     見出しの綴り違い、カンマの前後の空白、余分な空白行があると認識されません。
-    地図作成コンフィグ（`option_name,value,default` で始まる CSV）は
+    地図作成コンフィグ（`オプション,指定値,デフォルト値` で始まる CSV）は
     別の種類のファイルなので、ここには表示されません。
   ],
   fix: [
@@ -3429,25 +3461,27 @@ ros2 node list | grep -i nav
 ) <err-nav-loop>
 
 #errorcard(
-  [「エラー: map_server の起動確認がタイムアウトしました。」],
+  [「Failed to load image file ...」「Failed processing YAML file ...」],
   id: "E-510",
   level: "warn",
   symptom: [
-    自律走行を開始すると、端末に状態の表示が繰り返し出たあと、
-    30 秒ほどでこの文言が出て、最初からやり直しになる。
+    自律走行を開始すると、Nav2 の端末にこの文言が出る。
+    その後、自律走行の端末に `did not become active` が出て（@err-nav2-timeout）、
+    最初からやり直しになる。
   ],
   shown: [
-    #console(title: "自律走行の端末")[```
-map_server の起動を待っています...
-現在の状態: unknown
-現在の状態: unknown
-エラー: map_server の起動確認がタイムアウトしました。
-エラー: map_server の起動に失敗しました。再試行します...
+    #console(title: "Nav2 の端末（ros2 launch の端末）")[```
+[map_server-8] [ERROR] [map_io]: Failed to load image file \
+.../map/<地図名>.pgm for reason: ...
+[lifecycle_manager-15] [ERROR] [lifecycle_manager_navigation]: Failed to change state for node: map_server
+[lifecycle_manager-15] [ERROR] [lifecycle_manager_navigation]: Failed to bring up all requested nodes. Aborting bringup.
 ```]
   ],
   cause: [
-    2D 地図を配信する `map_server` が起動しませんでした。
-    ほとんどの場合、#tsuyo[指定した地図の `.yaml` か `.pgm` が無い]ことが原因です。
+    2D 地図を配信する `map_server` が地図を読み込めませんでした。
+    `map_server` が起動しないと、Nav2 全体の起動が中止されます。
+    ほとんどの場合、#tsuyo[指定した地図の `.yaml` か `.pgm` が無い]、
+    または #tsuyo[`.yaml` の `image:` が実在しない `.pgm` を指している]ことが原因です。
   ],
   fix: [
     + 地図の 3 点セットが揃っているか確認します。
@@ -3465,45 +3499,50 @@ akashi_kosen.yaml
 ```]
     + `.pgm` と `.yaml` が無い場合は、@sec-2d-map の 2D 地図変換を行ってください。
     + `.yaml` の中の `image:` が、実在する `.pgm` の名前と一致しているか確認します。
+      #tsuyo[ファイル管理で地図の名前を変えた場合、`image:` は自動では直りません]（@err-map-name）。
 
       #terminal[```bash
 cat <地図名>.yaml
 ```]
-    + 名前を変更した場合は、@err-map-name の手順ですべて揃え直してください。
   ],
   verify: [
-    端末に `map_server はすでに Active です。` と表示されること。
+    Nav2 の端末に `Managed nodes are active` と表示され、
+    自律走行の端末に `Nav2 (bt_navigator) is active` と表示されること。
   ],
 ) <err-mapserver-timeout>
 
 #errorcard(
-  [「エラー: Nav2の起動確認がタイムアウトしました。現在の状態: ...」],
+  [「Nav2 (bt\_navigator) did not become active within ... s. Shutting down.」],
   id: "E-511",
   level: "danger",
   symptom: [
-    地図の読み込みまでは進むが、その後 60 秒ほど待たされてこの文言が出る。
-    そのまま自動で最初からやり直し、#tsuyo[何度も同じことを繰り返す]。
+    自己位置が求まったあと、自律走行の端末に
+    `Nav2 (bt_navigator) is not active yet` が繰り返し出て、
+    #tsuyo[約 20 秒後にこの文言で終了する]。
+    そのあと自動で最初からやり直し、#tsuyo[何度も同じことを繰り返す]。
   ],
   shown: [
     #console(title: "自律走行の端末")[```
-Nav2のライフサイクル状態とアクションサーバーの準備を監視しています...
-Debug: bt_navigator state is 'unconfigured', action server ready: 0...
-エラー: Nav2の起動確認がタイムアウトしました。現在の状態: unconfigured
-エラー: Nav2の起動に失敗しました。再試行します...
+[INFO] [nav2_waypoint_manager_executor]: Waiting for Nav2 (bt_navigator) to become active before sending goals...
+[INFO] [nav2_waypoint_manager_executor]: Nav2 (bt_navigator) is not active yet (unconfigured). Waiting...
+[ERROR] [nav2_waypoint_manager_executor]: Nav2 (bt_navigator) did not become active within 20 s. Shutting down.
+エラー: waypoint_managerが異常終了しました。ノードの終了後に再試行します...
 ```]
   ],
   cause: [
     経路計画を行う Nav2 の一部が起動に失敗しています。
     Nav2 は複数のプログラムが連携して動くため、
-    #tsuyo[どれか 1 つでも落ちると全体が「準備完了」になりません]。
-    #tsuyo[設定ファイルの記述ミス]が最も多い原因です。
+    #tsuyo[どれか 1 つでも起動に失敗すると、ゴールを受け付ける `bt_navigator` が動き出しません]。
+    #tsuyo[地図ファイルの不足]と#tsuyo[設定ファイルの記述ミス]が主な原因です。
   ],
   fix: [
-    + #tsuyo[まず、どのプログラムが落ちているかを特定します。]
-      自律走行の端末をさかのぼり、
-      `process has died` または `terminate called` を含む行を探してください。
+    + #tsuyo[まず、どのプログラムが失敗しているかを特定します。]
+      Nav2 の端末（`ros2 launch` の端末）をさかのぼり、
+      `Failed to change state for node:`、`process has died`、`terminate called`
+      のいずれかを含む行を探してください。
 
-      #console(title: "落ちているプログラムを示す行の例")[```
+      #console(title: "失敗しているプログラムを示す行の例")[```
+[ERROR] [lifecycle_manager_navigation]: Failed to change state for node: map_server
 [ERROR] [controller_server-5]: process has died [pid 177247, exit code -6, ...]
 ```]
     + 見つかったプログラム名に応じて対処します。
@@ -3511,14 +3550,14 @@ Debug: bt_navigator state is 'unconfigured', action server ready: 0...
       #figure(
         stable(
           columns: (auto, 1fr),
-          [*落ちたプログラム*], [*参照先*],
+          [*失敗したプログラム*], [*参照先*],
           [`map_server`], [@err-mapserver-timeout],
           [`controller_server` / \ `planner_server` など],
           [Nav2 の設定ファイル #path[config/nav2/] の記述ミスの可能性があります。
            下の「設定値の誤りを見つける」を参照してください],
           [上記以外], [@subsec-trouble-report（端末の内容を添えて問い合わせ）],
         ),
-        caption: [落ちたプログラムごとの参照先],
+        caption: [失敗したプログラムごとの参照先],
       ) <tab-nav2-died>
     + #tsuyo[設定値の誤りを見つける。]
       `terminate called` の直後の行に、問題のある項目名が示されます。
@@ -3537,7 +3576,8 @@ parameter {height} is of type {integer}, setting it to {double} is not allowed.
       GUI が反応しない場合は @subsec-nav-stop の手順で停止してください。
   ],
   verify: [
-    端末に `Nav2システムおよびアクションサーバーの準備が完全に完了しました。` と表示されること。
+    自律走行の端末に `Nav2 (bt_navigator) is active (waited ... s).` と表示され、
+    `Sending goal for waypoint 0...` に進むこと。
   ],
 ) <err-nav2-timeout>
 
@@ -3651,15 +3691,15 @@ map_file,waypoint_file,nav_type,interval
   id: "E-515",
   level: "warn",
   symptom: [
-    Nav2 の準備完了までは進むのに、経路の追従が始まらず、
-    #tsuyo[待機時間（既定 50 秒）]が過ぎたところで終了する。
+    `loc` モード（GNSS 切替なし）で起動したあと、経路の追従が始まらず、
+    #tsuyo[待機時間（30 秒）]が過ぎたところで終了する。
     そのあとノードの終了を確かめてから、自動的にやり直される。
   ],
   shown: [
     #console(title: "自律走行の端末")[```
 [INFO] [nav2_waypoint_manager_executor]: Waiting for transform from map to base_link...
 [ERROR] [nav2_waypoint_manager_executor]: Timeout waiting for TF from map to base_link \
-after 50.0 seconds. Shutting down.
+after 30.0 seconds. Shutting down.
 エラー: waypoint_managerが異常終了しました。ノードの終了後に再試行します...
 ```]
   ],
@@ -3748,7 +3788,7 @@ ls ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/map/<地図名>.pcd
     `Retrying in ... (N/5)` の警告だけであれば、Nav2 がまだ起動中のため、
     #tsuyo[2 秒ごとに 5 回まで自動で送り直します]。そのあと走り出せば問題ありません。\
     5 回とも拒否されて `Goal was rejected by action server` で終わる場合は、
-    Nav2 が「準備完了」と判定された直後に落ちたか、
+    `bt_navigator` が active になった直後に Nav2 の一部が落ちたか、
     目標地点が#tsuyo[地図の外]あるいは#tsuyo[障害物の中]を指しています。
   ],
   fix: [
@@ -4575,7 +4615,6 @@ ls -l scripts/start_server.sh
     columns: (1fr, auto),
     [*端末の表示*], [*参照*],
     [`--> [X] 無効なマッピングオプションです: ...`], [@err-mapping-nostart],
-    [`No such file or directory`（sync 選択時）], [@err-sync-missing],
     [`Error: 引数が不足しています ...`], [@err-mapping-nostart],
     [`エラー: 'run_p2o' 実行ファイルが見つかりませんでした。`], [@err-no-runp2o],
     [`Error: Path ... does not exist (neither file nor folder).`], [@err-bag-notfound],
@@ -4780,10 +4819,9 @@ ls -l scripts/start_server.sh
     [`エラー: マップリストファイルが見つかりません: ...`], [@err-scenario-missing],
     [`警告: 不明なナビゲーションタイプです: '...'`], [@err-navtype],
     [`警告: ... init_pose.txt が見つかりません。`], [@err-init-pose],
-    [`エラー: map_server の起動確認がタイムアウトしました。`], [@err-mapserver-timeout],
-    [`エラー: map_server の起動に失敗しました。再試行します...`], [@err-mapserver-timeout],
-    [`エラー: Nav2の起動確認がタイムアウトしました。現在の状態: ...`], [@err-nav2-timeout],
-    [`エラー: Nav2の起動に失敗しました。再試行します...`], [@err-nav2-timeout],
+    [`Failed to load image file ...` / `Failed processing YAML file ...`], [@err-mapserver-timeout],
+    [`Failed to change state for node: ...` / `Aborting bringup.`], [@err-nav2-timeout],
+    [`Nav2 (bt_navigator) did not become active within ... s.`], [@err-nav2-timeout],
     [`InvalidParameterTypeException` / `parameter '...' has invalid type`], [@err-nav2-timeout],
     [`process has died [pid ..., exit code -6, ...]`], [@err-nav2-timeout],
     [`parameter map_file not specified`], [@err-locmap-param],

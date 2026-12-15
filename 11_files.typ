@@ -4,6 +4,7 @@
 
 本章では、作成した地図・経路・設定ファイルを整理する方法と、
 rosbag を扱う補助ツールの使い方を説明します。
+地図作成コンフィグの編集画面は @subsec-config-editor で、地図や経路の中身の編集は @sec-waypoint と @sec-2d-map で説明します。
 
 #plain[
   この章は#tsuyo[現場作業の合間の「片づけ」]の章です。
@@ -73,8 +74,11 @@ rosbag を扱う補助ツールの使い方を説明します。
 
 #note[
   上記のほかに #path[data/\<名前\>/] というフォルダも自動で作られ、
-  地図を作ったときの初期位置（`init_pose.txt`、`init_lat_lon_alt.txt`）が入っています。
-  #tsuyo[このフォルダは GUI からは見えません。]
+  初期位置（`init_pose.txt`）と原点の緯度経度（`init_lat_lon_alt.txt`）が入っています。
+  初期位置は Map Viewer で変えられます（@subsec-viewer-initpose）。
+  Map Viewer で地図を作り直したり（@subsec-2dmap-params）、Google から作ったり（@subsec-viewer-google-map）した地図には、
+  元の点群（`source_points.pcd`）と作ったときの設定（`map_params.json`）も入ります。
+  #tsuyo[このフォルダは GUI のファイル管理からは見えません。]
   別のパソコンへ地図を移すときは、忘れずに一緒にコピーしてください（@err-init-pose）。
 ]
 
@@ -83,14 +87,18 @@ rosbag を扱う補助ツールの使い方を説明します。
 一覧の#tsuyo[ファイル名の文字をダブルクリック]すると、その場で書き換えられます。
 入力後に別の場所をクリックすると確定します。
 
-#fstep(1, [`.pcd`、`.pgm`、`.yaml` を順に同じ名前へ変更する], [
-  1 つだけ変えた時点では地図として壊れた状態になります。
-  #tsuyo[必ず 4 つすべてを変えきってください。]
+#fstep(1, [`.pcd`、`.pgm`、`.yaml` のどれか 1 つの名前を変える], [
+  マップ管理では、1 つの名前を変えると、#tsuyo[同じ名前の `.pcd`・`.pgm`・`.yaml` がまとめて変わります]。
 ])
-#fstep(2, [ウェイポイント管理のタブで `.json` も同じ名前に変更する], [
+#fstep(2, [`.yaml` の中の画像ファイル名を直す], [
+  `.yaml` の中の `image:` には、変える前の `.pgm` の名前が書かれたままです。
+  `.yaml` の行の #btn[テキスト編集] を押して、`image: <古い名前>.pgm` を `image: <新しい名前>.pgm` に直して保存してください。
+  直さないと、自律走行の開始時に 2D 地図が読み込めません。
+])
+#fstep(3, [ウェイポイント管理のタブで `.json` も同じ名前に変更する], [
   経路ファイルは別のフォルダにあるため、別タブでの操作になります。
 ])
-#fstep(3, [端末で #path[data/] のフォルダ名も変更する], [
+#fstep(4, [端末で #path[data/] のフォルダ名も変更する], [
   #terminal[```bash
 cd ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/data
 mv <古い名前> <新しい名前>
@@ -113,7 +121,12 @@ mv <古い名前> <新しい名前>
 
 === 削除する
 
-行の左端のチェックボックスを入れて #btn[削除] を押します。
+次のどちらかで削除します。どちらも、削除してよいか確認されます。
+- 行の右の #btn[削除] を押す
+- 行の左端のチェックボックスを入れて（#btn[すべて選択/解除] でまとめて入れられます）、#btn[選択したファイルを削除] を押す
+
+フォルダ（📁）も削除でき、その場合は中身ごと削除されます。
+設定ファイル管理にはチェックボックスはなく、行ごとの #btn[削除] だけです。
 
 #danger[
   #tsuyo[削除したファイルは元に戻せません。]
@@ -123,8 +136,20 @@ mv <古い名前> <新しい名前>
 
 === ダウンロードする
 
-地図を選んで #btn[ダウンロード] を押すと、ZIP にまとめてブラウザへ保存されます。
-別のパソコンから GUI を開いている場合、これがファイルを持ち出す手段になります。
+#tsuyo[ファイル管理の画面には、ダウンロードのボタンはありません。]
+別のパソコンから GUI を開いている場合は、次の画面のボタンでダウンロードできます。
+
+#figure(
+  stable(
+    columns: (auto, auto),
+    [*画面*], [*ボタン*],
+    [マッピングの完了画面（@sec-mapping）], [#btn[PCDマップをダウンロード]],
+    [2D 地図変換の完了画面（@subsec-2dmap-convert）], [#btn[PGM/YAMLマップをダウンロード]],
+  ),
+  caption: [ダウンロードできる画面],
+) <tab-files-download>
+
+経路ファイルや地図一式を持ち出す場合は、ロボット側のパソコンで控えを取ってから運んでください（@subsec-files-backup）。
 失敗する場合は @err-download を参照してください。
 
 == 経路ファイルの管理 <subsec-files-wp>
@@ -134,7 +159,7 @@ mv <古い名前> <新しい名前>
   caption: [ウェイポイントファイル管理の画面],
 ) <im-files-wp>
 
-操作方法はマップ管理と同じです。名前の変更、削除、ダウンロードが行えます。
+操作方法はマップ管理と同じです。名前の変更と削除が行えます。
 
 #danger[
   経路ファイル（`.json`）を#tsuyo[テキスト編集で直接書き換えないでください。]
@@ -157,13 +182,18 @@ mv <古い名前> <新しい名前>
     [*種類*], [*見分け方*], [*編集ボタン*],
     [地図作成コンフィグ],
     [1 行目が `オプション,指定値,デフォルト値`],
-    [#btn[テキスト編集] のみ],
+    [#btn[マッピング設定を編集] と #btn[テキスト編集]],
     [シナリオファイル],
     [1 行目が `map_file,waypoint_file,nav_type,interval`],
     [#btn[編集] と #btn[テキスト編集]],
   ),
   caption: [2 種類の設定ファイルの見分け方],
 ) <tab-files-config-kinds>
+
+#tip[
+  地図作成コンフィグは、#btn[マッピング設定を編集] で項目ごとの表として編集するのがおすすめです。
+  行の順序が自動で保たれるので、行がずれる心配がありません（@subsec-config-editor）。
+]
 
 #note[
   #tsuyo[#btn[編集] ボタンが出ないファイルは、シナリオファイルとして認識されていません。]
@@ -217,101 +247,40 @@ mv <古い名前> <新しい名前>
 
 === 新しい設定ファイルを作る
 
-画面下部の入力欄にファイル名（`.csv`）を入力して #btn[作成] を押します。
-シナリオファイルを新規に作る場合は、
-#tsuyo[作成後にテキスト編集で 1 行目の見出しを入力してください。]
-
-#terminal[```csv
-map_file,waypoint_file,nav_type,interval
-```]
+画面下部の「新規CSVファイル作成」で、作る形式（マッピング用パラメータ設定 / マルチマップ走行シナリオ）を選んでから、
+ファイル名を入れて #btn[作成] を押します。
+見出しや雛形は自動で入ります。詳しくは @subsec-config-new を参照してください。
 
 == rosbag の補助ツール <subsec-files-bagtools>
 
-メイン画面の #btn[マッピング] からは、地図作成のほかに
-rosbag を加工する 2 つの機能が呼び出せます。
-
-#figure(
-  stable(
-    columns: (auto, 1fr, auto),
-    [*機能*], [*内容*], [*状態*],
-    [ROS Bag フィルタ],
-    [記録した rosbag から、必要なトピックだけを取り出して別の rosbag を作る],
-    [使用可],
-    [トピック同期（sync）],
-    [複数のトピックの時刻を揃える],
-    [#tsuyo[現在のバージョンでは使用不可]],
-  ),
-  caption: [rosbag の補助ツール],
-) <tab-files-bagtools>
-
-#warn[
-  #tsuyo[トピック同期（sync）は選択しないでください。]
-  この機能が呼び出すスクリプトは現在のバージョンに含まれておらず、
-  端末が `No such file or directory` と表示して終了します（@err-sync-missing）。
+#note[
+  1.1.0 では、メイン画面の #btn[マッピング] から「filter」と「sync」のボタンがなくなりました。
+  ボタンは p2o・lio_raw・pcd2pgm の 3 つだけです。
+  トピック同期（sync）の機能は削除されています。
 ]
 
-=== ROS Bag フィルタを使う場面
+rosbag の中身（トピック・件数・周波数・座標系）は、マッピングの「ROS Bag 処理設定」画面で確かめられます（@subsec-mapping-check）。
 
-記録した rosbag には、地図作成に使わないトピックも含まれています。
-不要なトピックを取り除くと、@tab-files-filter-merit の利点があります。
-
-#figure(
-  stable(
-    columns: (auto, 1fr),
-    [*場面*], [*効果*],
-    [ファイルが大きくて持ち出せない],
-    [不要なトピックを削るとファイルが小さくなり、コピーが速くなります],
-    [マッピングに時間がかかりすぎる],
-    [読み込むデータが減り、処理が速くなります],
-    [不要なトピックが誤って使われている],
-    [必要なトピックだけを残すことで、設定の取り違えを防げます],
-  ),
-  caption: [ROS Bag フィルタの使いどころ],
-) <tab-files-filter-merit>
-
-=== 操作手順
+ROS Bag フィルタ（必要なトピックだけを取り出して別の rosbag を作る機能）は、ボタンはありませんが、
+ブラウザで `http://<ロボット側パソコンのIPアドレス>:5050/browse_rosbag` を開くと使えます。
 
 #fstep(1, [rosbag を選ぶ], [
-  メイン画面の #btn[マッピング] → #btn[filter] を押すと、
-  @im-files-browse-filter の一覧が表示されます。
-  #tsuyo[日付から始まるフォルダ名]を選び、
-  左端のチェックボックスを入れてから #btn[ROS Bagとして選択] を押します。
-
-  #figure(
-    image("img/g_browse_filter.png", width: 78%),
-    caption: [ROS Bag ブラウザ（フィルタ用）],
-  ) <im-files-browse-filter>
+  一覧から rosbag のフォルダの行をクリックし、#btn[ディレクトリを選択 (<名前>)] を押します。
 ])
 #fstep(2, [残すトピックを選ぶ], [
-  rosbag に含まれるトピックの一覧が表示されます。
-  #tsuyo[残したいものにだけ]チェックを入れてください。
+  rosbag に含まれるトピックの一覧が、すべてチェックが入った状態で表示されます。
+  #tsuyo[残したいものにだけ]チェックを残してください。
   地図作成に必要なトピックは @tab-bag-topics のとおりです。
 ])
 #fstep(3, [出力名を入れて実行する], [
-  #tsuyo[元の rosbag と違う名前]を入力します。
-  末尾に `_filtered` を付けると分かりやすくなります。
-  入力が空だと実行できません（@err-bag-input）。
-])
-#fstep(4, [結果を確認する], [
-  #path[rosbag/] に新しいフォルダができます。
-  端末で中身を確認できます。
-
-  #terminal[```bash
-ros2 bag info ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/rosbag/<出力名>
-```]
-
-  #console(title: "確認の表示例")[```
-Files:             <出力名>_0.mcap
-Duration:          27.841997138s
-Messages:          2554
-Topic information: Topic: /fix | Type: sensor_msgs/msg/NavSatFix | Count: 28 | ...
-                   Topic: /hokuyo3d/hokuyo_cloud2 | Type: sensor_msgs/msg/PointCloud2 | Count: 537 | ...
-```]
+  「出力ファイル/マップ名:」の初期値は、#tsuyo[元の rosbag と同じ名前]です。
+  #tsuyo[必ず別の名前に変えてください]（例：末尾に `_filtered` を付ける）。
+  結果は #path[rosbag/\<出力名\>/] に保存され、完了後は zip でダウンロードできます。
 ])
 
 #danger[
-  #tsuyo[元の rosbag は消さずに残しておいてください。]
-  トピックを削りすぎると、あとから別の方式で地図を作り直すことができなくなります。
+  出力名が元の rosbag と同じままだと、#tsuyo[元の rosbag を消してから書き込む]ため、元のデータが失われるおそれがあります。
+  実行する前に、元の rosbag の控えを取ってください。
   現場での再走行はやり直しが効きません。
 ]
 
@@ -345,6 +314,9 @@ Topic information: Topic: /fix | Type: sensor_msgs/msg/NavSatFix | Count: 28 | .
     image("img/g_pcd2pgm_form.png", width: 78%),
     caption: [PCD to PGM 変換の設定画面],
   ) <im-files-pcd2pgm>
+
+  使う地図作成コンフィグは「パラメータ設定ファイル (CSV)」で選び、
+  その場で直すこともできます（@subsec-2dmap-convert）。
 ])
 
 #warn[
@@ -415,7 +387,8 @@ colcon build --symlink-install --packages-select hokuyo_navigation2
     [変換画面で `Internal Server Error` が出る], [@err-pcd2pgm-500],
     [フィルタで「コア機能がインポートされていません」と出る], [@err-bagfilter-import],
     [rosbag が「サポートされていません」と出る], [@err-bag-format],
-    [トピック同期が実行できない], [@err-sync-missing],
+    [マッピングの画面に filter・sync のボタンがない], [@subsec-files-bagtools],
+    [名前を変えたら、自律走行で 2D 地図が読み込めない], [@subsec-files-map],
   ),
   caption: [ファイル管理でよくある症状],
 ) <tab-files-trouble>

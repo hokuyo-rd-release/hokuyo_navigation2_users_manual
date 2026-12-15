@@ -13,10 +13,14 @@ p2oに関しては、さらに3つのサブモードがあり、GNSSの受信状
   
   #text(size: 9pt)[
   - GNSS補正モード： #tsuyo[GNSSを使ってLIOを補正することで地図作成するモードです。] RTK-GNSSのROSトピック `sensor_msgs/NavSatFix` の内、地図作成コンフィグで設定したGNSSの共分散の閾値以下の高精度な緯度・経度・高度データだけを抽出し、それを拘束条件としてLIOの軌跡を最適化します。GNSSのデータだけで地図を作るわけではありません。
-    デフォルトの地図作成モードです。使用するトピックは、@tab-bag-topics の地図作成コンフィグで指定された、 `nav_msgs/Odometry`, `sensor_msgs/PointCloud2, sensor_msgs/NavSatFix` の3種類です。地図作成コンフィグで `slam_mode` パラメータを `gravity` 以外の任意の文字列で設定した際に使用可能です。
+    デフォルトの地図作成モードです。使用するトピックは、@tab-bag-topics の地図作成コンフィグで指定された、 `nav_msgs/Odometry`, `sensor_msgs/PointCloud2, sensor_msgs/NavSatFix` の3種類です。地図作成コンフィグで `slam_mode` パラメータを `gnss` に設定した際に使用されます。
+    GNSS の共分散の閾値以下の fix トピックの割合が `fix_rate` %を下回ると、#tsuyo[地図作成を中止します]（@err-fix-rate）。
   - IMU補正モード： IMUデータを用いてLIOを補正することで地図作成するモードです。 @sec-config で解説した地図作成コンフィグで `slam_mode` パラメータを `gravity` と設定することで使用可能です。
     使用するトピックは、@tab-bag-topics の `nav_msgs/Odometry, sensor_msgs/PointCloud2, sensor_msgs/Imu` の3種類です。
-  - z軸0補正モード： gnssモードの内部の機能です。共分散値の閾値よりも小さい値のfixトピックが少ない、またはない場合、z軸を0として制約をかけて3D点群地図の鉛直方向の反りの軽減します。これはGNSSの共分散の閾値以下のfixトピックがパラメータ `fix_rate` %以下なら実行されます。
+  - z軸0補正モード： #tsuyo[GNSS を使わずに]、LIO の軌跡を平面（z=0）に引き寄せる制約をかけて、3D点群地図の鉛直方向の反りを軽減するモードです。
+    地図作成コンフィグで `slam_mode` パラメータを `pseudo_z0` と設定することで使用できます。
+    使用するトピックは `nav_msgs/Odometry` と `sensor_msgs/PointCloud2` の 2 種類です。
+    GNSS の原点は仮の値（`35.0,135.0,40.0`）になるため、GNSS モードの自律走行には使えません。
   ]
 
 / `lio_raw`: LIOを補正せず、3D点群をLIOの軌跡に沿って並べて地図を作るモードです。LIOは移動距離に応じて累積誤差が蓄積するため、目安として、100m以上直進する場合、進行方向に対して鉛直方向の反りが発生する可能性があります。例えば、GNSSが使用できない屋内環境等で、IMU補正モードと併用して活用してください。
@@ -34,29 +38,43 @@ p2oに関しては、さらに3つのサブモードがあり、GNSSの受信状
   grid(
     columns: (1fr, 1.2fr),
     gutter: 10pt,
-    [#figure(image("img/25.png", width: 100%), caption: [マッピングモードの選択画面]) <sub25>],
-    [#figure(image("img/26.png", width: 100%), caption: [rosbagの選択画面]) <sub26>],
+    [#figure(image("img/g_popup_mapping.png", width: 100%), caption: [マッピングモードの選択画面]) <sub25>],
+    [#figure(image("img/g_browse_rosbag.png", width: 100%), caption: [ROS Bag ブラウザ（rosbag の選択）]) <sub26>],
   ),
   caption: [マッピングモードの選択画面],
 ) <im13>
 
-+ @sub26 で地図作成に使用するrosbagファイルを選択し、「ディレクトリを選択」画面をクリックしてください。
-+ @sub27 で作成する地図のファイル名を入力し、そのまま実行するか、もしくは、パラメータ設定ファイル(CSV)で作成したパラメータファイルを指定して「p2o マッピングを開始」をクリックすると処理が開始されます。#footnote[以前に作成した地図と同じ名前を入力した場合上書きされるため注意が必要です。]
++ @sub26 の「ROS Bag ブラウザ」で、地図作成に使用する rosbag のフォルダの行をクリックします。
+  下に「選択中: <名前>」と表示されたら、#btn[ディレクトリを選択 (<名前>)] をクリックします。
++ @sub27 の「ROS Bag 処理設定」画面が開きます。次の順に確かめます（各項目は @subsec-mapping-check）。
+  + 「ROS Bag の内容」で、使うトピックが記録されているかを確かめます。
+  + 「出力ファイル/マップ名:」に、作る地図の名前を入れます。初期値は rosbag のフォルダ名です。#footnote[以前に作成した地図と同じ名前を入力した場合上書きされるため注意が必要です。p2o では `data/<地図名>/` の中身も消してから作り直します。]
+  + 「パラメータ設定ファイル (CSV):」で、使う地図作成コンフィグを選びます。
+    選ばない場合は `config/hokuyo_slam_topics_cfg.csv` が使われます。
+  + 「設定チェック」に ⛔ が出ていないことを確かめます。
++ #btn[P2O マッピングを開始]（lio_raw では #btn[LIO-RAW マッピングを開始]）をクリックすると処理が開始されます。
 
 #figure(
   grid(
     columns: (1fr, 1fr),
     gutter: 10pt,
-    [#figure(image("img/27.png", width: 100%), caption: [地図作成実行画面]) <sub27>],
-    [#figure(image("img/28.png", width: 100%), caption: [実行時のターミナル]) <sub28>],
+    [#figure(image("img/g_rosbag_check.png", width: 100%), caption: [ROS Bag 処理設定画面（設定ファイルの選択と設定チェック）]) <sub27>],
+    [#figure(image("img/28.png", width: 100%), caption: [実行中の「実行ログ」欄]) <sub28>],
   ),
   caption: [地図作成の様子],
 ) <im14>
 
-+ @sub28 のように表示されたら実行が正常に完了しています。#footnote[実行時間はrosbagのサイズに依存しますが、およそ30秒 ～ 1分程度です。]
-+ 実行後、@sub27 の画面が以下のように変わります。「3Dビューアで確認」ボタンをクリックすると、3D Viewer が起動します。
-  3D地図・経路が自動で作成されているので、@sub30 の画面で「PCDファイル」と「ウェイポイントファイル」からファイルを選択し、「選択した要素をロード」ボタンをクリックすると
-  3D Viewer でデータを確認することができます。
++ 処理中は、画面の「実行ログ」欄に処理の様子が表示され、「処理を続行中です... (経過時間: N秒)」と出ます。
+  処理の出力は @sub28 の「実行ログ」欄に流れます。GUI サーバを画面のある PC の端末から起動している場合は、同じ内容の端末も開きます。#footnote[実行時間はrosbagのサイズに依存しますが、およそ30秒 ～ 1分程度です。]
++ 「P2O マッピングが完了しました。マップ名: <地図名>。」と表示されたら完了です。次のボタンが使えます。
+  - #btn[3Dビューアで確認]：Map Viewer が起動します。
+    3D地図・経路が自動で作成されているので、@sub30 の画面で「PCDファイル」と「ウェイポイントファイル」からファイルを選択し、「選択した要素をロード」ボタンをクリックすると
+    Map Viewer でデータを確認することができます。
+  - #btn[PCDマップをダウンロード]：作った 3D 地図をダウンロードします。
+  - #btn[再設定]：設定を変えて、もう一度実行します。
+
+  失敗した場合は「処理が失敗しました。」「❌ エラーが発生しました。ログを確認してください。」と表示されます。
+  「実行ログ」欄の説明を読んで対処してください（@subsubsec-mapping-log）。
 
 #figure(
   grid(
@@ -73,15 +91,94 @@ p2oに関しては、さらに3つのサブモードがあり、GNSSの受信状
   caption: [3D Viewer上で3D点群地図と経路を表示],
 ) <im16>
 
-+ 実行完了後、@sub28 のターミナルと、@sub29 のブラウザタブは閉じて下さい。
++ 実行完了後、@sub29 のブラウザタブと、開いた場合は端末を閉じて下さい。
+
+=== ROS Bag 処理設定画面の見方 <subsec-mapping-check>
+==== ROS Bag の内容
+選んだ rosbag の中身が表示されます（@im-mapping-baginfo）。ターミナルで `ros2 bag info` を実行しなくても、ここで確かめられます。
+
+#figure(
+  image("img/g_rosbag_top.png", width: 62%),
+  caption: [ROS Bag 処理設定画面の上部（ROS Bag の内容）],
+) <im-mapping-baginfo>
+
+#figure(
+  stable(
+    columns: (auto, 1fr),
+    [*表示*], [*内容*],
+    [概要], [記録時間、記録開始、トピック数、メッセージ数、ファイルサイズ、保存形式],
+    [記録されているトピック（N件）], [トピック名、種類（日本語の説明付き）、件数、周波数（「約 X Hz」）、座標系（frame_id → child_frame_id）。
+      件数が 0 のトピックには「（データなし）」と付きます],
+    [このROS Bagで使われている座標系（N件）], [座標系の名前と、TF の親子関係],
+  ),
+  caption: [ROS Bag の内容の表示],
+) <tab-mapping-baginfo>
+
+==== 設定チェック
+選んだ地図作成コンフィグと rosbag の中身を照らし合わせ、食い違いを表示します。
+設定ファイルを選び直すたびに、もう一度チェックします。
+
+#figure(
+  stable(
+    columns: (auto, auto, 1fr),
+    [*記号*], [*重さ*], [*意味*],
+    [⛔], [エラー], [このまま実行すると失敗するか、中身のない地図ができる可能性が高い],
+    [⚠️], [注意], [確かめたほうがよい点がある],
+    [ℹ️], [情報], [参考情報],
+    [✅], [問題なし], [確認できた項目。「確認できた項目 (N件)」にまとめて表示します],
+  ),
+  caption: [設定チェックの表示],
+) <tab-mapping-check>
+
+主に次の点を調べます。
+
+- 設定ファイルの形式：1 行目の見出し、行の並び順、空欄、数値であるべき項目、`thre_z_min` < `thre_z_max`、
+  `slam_mode` が `gnss` / `gravity` / `pseudo_z0` のどれか
+- トピック：モードに必要なトピックが設定されているか、rosbag に記録されているか、件数が 0 でないか、種類が合っているか。
+  rosbag にない場合は、同じ種類の候補を示します
+- 座標系（lio_raw のみ）：`orig_frame`・`target_frame` が、オドメトリや点群の座標系と合っているか
+
+まとめに「設定とROS Bagの内容に、目立った食い違いはありません。」と出ていれば問題ありません。
+⛔ がある状態で開始しようとすると、本当に実行してよいか確認されます。
+
+#note[
+  設定ファイルを選ばないと「パラメータ設定ファイルが選ばれていないため、ROS Bagとの照合はできていません。」と表示されます。
+  この場合も `config/hokuyo_slam_topics_cfg.csv` で実行できますが、事前の照合はされません。
+]
+
+==== この画面で設定を直す
+#tsuyo[設定ファイルを選んだら、別の画面に移らずにその場でチェックと修正ができます。]
+折りたたみの「パラメータ設定ファイルを編集する」を開くと、選んだ設定ファイルが「項目 / 指定値 / デフォルト値」の表で表示されます（@im-mapping-editor）。
+
+- トピック名と座標系の欄は、#tsuyo[選んだ rosbag に実際に記録されているもの]から選べます。
+  「★」が付いた緑の候補がおすすめの値で、赤で「（このROS Bagにはありません）」と出ている値は rosbag に記録されていません。
+- #btn[保存して再チェック] を押すと、ファイルに保存して、すぐに設定チェックをやり直します。
+  「保存するファイル名:」を別の名前にすると、新しいファイルとして保存され、そのファイルが選ばれた状態になります。
+- #btn[編集を取り消す] で、保存されている内容に戻ります。
+
+操作の詳細は @subsec-config-editor と同じです。
+
+#figure(
+  image("img/g_rosbag_editor.png", width: 62%),
+  caption: [ROS Bag 処理設定画面で設定ファイルを編集しているところ],
+) <im-mapping-editor>
+
+==== 実行ログ <subsubsec-mapping-log>
+実行を始めると、「実行ログ」欄に処理の出力が表示されます。
+エラーや注意が出ると、その#tsuyo[原因と対処を日本語で説明する欄]が追加されます。
+処理の終わりには「正常に終了しました」「終了しましたが、エラーが記録されています」「途中で終了しました」のどれかが表示されます。
+
+- #btn[ログをコピー] を押すと、ログ全体をコピーできます（`http://` で開いている場合は「ログを選択しました (Ctrl+C)」と出るので、Ctrl+C でコピーしてください）。
+- #tsuyo[うまくいかないときは、このログをそのまま担当者に送ってください。]
+- ログは `hokuyo_navigation2/log/gui/<モード>_<名前>_<日時>.log` にも保存されます（新しいものから 50 本まで）。
 
 === 正常に終わったかの見分け方 <subsubsec-mapping-success>
 
-マッピングは#tsuyo[失敗しても端末が赤くならない]ことがあります。
-「終わったように見えて、実は地図が空」という状態を避けるため、
+地図ができなかった場合は、画面に「処理が失敗しました。」と表示されます。
+ただし、地図ができても#tsuyo[点が少なすぎて使えない]ことがあります。
 次の 3 点で必ず確認してください。
 
-#fstep(1, [端末の最後の行を読む], [
+#fstep(1, [実行ログの最後を読む], [
   #tsuyo[完了フラグの作成メッセージが出ていれば、処理は最後まで進んでいます。]
 
   #console(title: "p2o が正常に完了したときの端末（実行例）")[```
@@ -147,27 +244,7 @@ ls -lh ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/map/<地図名>.pcd
   作り直しが必要です（@subsec-mapping-choose）。
 ])
 
-#danger[
-  #tsuyo[「完了しました」と表示されても、地図が空のことがあります。]
-
-  たとえば、コンフィグで指定した `lio_topic` が rosbag に含まれていない場合、
-  端末には次のように #tsuyo[途中に 1 行だけエラーが出た後、
-  「完了しました」まで進んでしまいます]。
-
-  #console(title: "見落としやすい失敗の例（lio_raw）")[```
-Reading topics: ['/hokuyo3d/hokuyo_cloud2', '/rsf/lio_imu_rate_odom'] from bag...
-Error: Odometry data not found. Cannot generate waypoints.
-Building package hokuyo_navigation2 to include new map files...
-Summary: 1 package finished [0.40s]
-LIO-RAW処理とPCDファイル抽出が完了しました。
-Creating completion flag file at: .../map/<地図名>.LIO_RAW_DONE
-```]
-
-  この場合、`.pcd` は作られません。
-  対処は @err-lioraw-silent を参照してください。\
-  #tsuyo[端末は最後の行だけでなく、上へさかのぼって
-  `Error` の文字が無いか確認してください。]
-
+#note[
   設定の誤りごとに何が起きるかは @tab-mapping-misconfig に、
   「コアダンプ」と表示されて強制終了する条件は @tab-mapping-coredump に
   一覧をまとめています。
@@ -176,12 +253,13 @@ Creating completion flag file at: .../map/<地図名>.LIO_RAW_DONE
 #warn[
   #tsuyo[`Config:` から始まる行は必ず読んでください。]
   ここに表示されるトピック名とフレーム名が実際のデータと合っていないと、
-  エラーが出ないまま空の地図ができます。
+  地図ができません。
   確認方法は @subsubsec-config-checktopic と @subsubsec-config-checkframe を参照してください。
 ]
 
 #tip[
-  rosbag にどのトピックが入っているかは、次のコマンドで確認できます。
+  rosbag にどのトピックが入っているかは、ROS Bag 処理設定画面の「ROS Bag の内容」で確認できます（@tab-mapping-baginfo）。
+  ターミナルでは、次のコマンドでも確認できます。
   コンフィグの `pointcloud_topic` と `lio_topic` が
   #tsuyo[`Count:` が 0 でない行]に含まれている必要があります。
 
@@ -219,11 +297,16 @@ lio_raw実行後は、3D地図のみではなく、これらの初期位置、�
 
     [空の開けた屋外。RTK-GNSS が安定して受信できる],
     [`p2o`],
-    [`slam_mode` を `gnss` など `gravity` 以外にする（既定）],
+    [`slam_mode` を `gnss` にする（既定）],
 
     [屋内、屋根の下、地下。GNSS がまったく使えない],
     [`p2o`],
-    [`slam_mode` を `gravity` にして IMU 補正モードで作る],
+    [`slam_mode` を `gravity` にして IMU 補正モードで作る。
+     反りが残る場合は `pseudo_z0` にする],
+
+    [GNSS が途切れがちで、fix 率が足りずに中止される],
+    [`p2o`],
+    [`gnss_cov_thre` を大きくするか、`slam_mode` を `pseudo_z0` にする],
 
     [GNSS も使えず、`p2o` でも失敗する。距離が短い],
     [`lio_raw`],
@@ -261,12 +344,12 @@ lio_raw実行後は、3D地図のみではなく、これらの初期位置、�
 
 #note[
   マッピング実行時、この fix 率が地図作成コンフィグの `fix_rate` を下回ると、
-  端末に次のように表示され、#tsuyo[GNSS 補正の代わりに高さを 0 に固定する補正]に切り替わります。
-  処理は続行され、地図自体は作られます。
+  次のように表示され、#tsuyo[地図作成を中止します]。地図は作られません。
 
-  #console(title: "fix 率が低いときの端末表示")[```
+  #console(title: "fix 率が低いときの表示")[```
 fix トピックの共分散のfix率が 12.5% です。gnss_cov_threの値を大きくしてください。
-Fix率が低いため、Z軸拘束(擬似観測)を追加してSLAMを続行します。
+Error: fix率が fix_rate (30%) を下回ったため、処理を中止します。
+       gnss_cov_thre の値を大きくするか、slam_mode を pseudo_z0 にしてください。
 ```]
 
   対処方法は @err-fix-rate を参照してください。
@@ -340,7 +423,7 @@ head -4 <地図名>_gnss_cov_0.01.csv
     [「output.p2o is empty」と出て止まる], [@err-p2o-empty],
     [「run_p2o optimization failed」と出て止まる], [@err-p2o-optfail],
     [「Skipping malformed log line」が大量に出る], [@err-concat-broken],
-    [fix 率が低いという警告が出る], [@err-fix-rate],
+    [「fix率が fix_rate (N%) を下回ったため、処理を中止します」と出る], [@err-fix-rate],
     [地図の座標が現場とかけ離れている], [@err-utm-zone],
     [IMU 補正モードで「Topic not found or not PointCloud2」と出る], [@err-gravity-mcap],
     [IMU 補正モードで「IMU topic ... not found」と出る], [@err-gravity-topic],
@@ -348,6 +431,7 @@ head -4 <地図名>_gnss_cov_0.01.csv
     [`lio_raw` は成功したのに地図が空], [@err-lioraw-silent],
     [完了と表示されたのに地図ができていない], [@err-flag-only],
     [ブラウザが「処理中」のまま終わらない], [@err-mapping-stuck],
+    [設定チェックに ⛔ が出る], [@subsec-mapping-check],
     [設定を変えたのに反映されない], [@err-csv-order],
     [処理の途中で端末が突然閉じる], [@err-oom],
     [以前に作った地図が消えた], [@err-map-overwrite],

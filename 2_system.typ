@@ -370,11 +370,14 @@ GUI から作成・選択するファイルは、すべて本体パッケージ�
 │   ├── rsf_node_config.yaml         RSF センサの設定 (IP アドレス等)
 │   ├── nav2/                        Nav2 のパラメータ
 │   └── wizurg_opts/                 走行時の起動オプション
-├── data/         地図ごとの初期位置情報 (自動生成)
+├── data/         地図ごとの初期位置情報など (自動生成)
 │   └── <地図名>/init_pose.txt, init_lat_lon_alt.txt
+│                 (Map Viewer で作り直した地図は source_points.pcd, map_params.json も)
 ├── map/          3D 点群地図 (.pcd) と 2D 地図 (.pgm, .yaml)
 ├── rosbag/       記録したセンサデータ
 ├── waypoints/    経路ファイル (.json)
+├── gnss_log/     GNSS の品質ログ (p2o の gnss モード)
+├── log/gui/      GUI から実行したマッピング・変換の実行ログ (最新 50 本)
 └── scripts/      GUI から呼ばれるシェルスクリプト
 ```]
 

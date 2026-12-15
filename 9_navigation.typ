@@ -119,6 +119,7 @@ cat ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/data/<地図名>/init_
   ]
 
 + `NAVTYPE` のプルダウンから `single_map_gnss` または `single_map_loc` を選びます。
+  初期表示は `single_map_gnss` です。屋内などでは #tsuyo[`single_map_loc` に変えるのを忘れないでください]。
   選ぶと `MAPFILE` と `WPFILE` の欄が表示されます。
 
 + `MAPFILE` で走行に使う地図を、`WPFILE` で経路を選びます。
@@ -174,6 +175,7 @@ cat ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/data/<地図名>/init_
   ファイルが無い場合は
   `警告: ... が見つかりません。デフォルトの初期位置を使用します。`
   と表示され、原点から始まります（@err-init-pose 参照）。
+  初期位置は Map Viewer で設定できます（@subsec-viewer-initpose）。
 ])
 #fstep(3, [モータドライバを起動する], [
   `モータドライバを起動します...` と表示され、専用の端末が開きます。
@@ -214,20 +216,18 @@ use_gnss_switch: false
 ウェイポイント追従を開始します: toyonaka.json
 ```]
 
-続いて、Nav2 の各プログラムが順に立ち上がります。
-#tsuyo[次の 2 行が出れば、走り出す準備が整っています。]
+続いて、Nav2 の各プログラムが別の端末で順に立ち上がり、
+自律走行の端末では経路をたどるプログラム（`waypoint_manager`）が Nav2 の準備を待ちます。
+#tsuyo[`Nav2 (bt_navigator) is active` と `Goal accepted` が出れば、走り出しています。]
 
 #console(title: "起動が成功したときの端末")[```
-map_server の起動を待っています...
-現在の状態: inactive [2]
-Inactive 状態を検出しました。activate を実行します。
-map_server はすでに Active です。
-Nav2のライフサイクル状態とアクションサーバーの準備を監視しています...
-Nav2システムおよびアクションサーバーの準備が完全に完了しました。
-コストマップの安定化を待っています (3秒)...
 ウェイポイント追従を開始します: toyonaka.json
 [INFO] [nav2_waypoint_manager_executor]: Loaded 12 waypoints from toyonaka.json
+[INFO] [nav2_waypoint_manager_executor]: Waiting for transform from map to base_link...
 [INFO] [nav2_waypoint_manager_executor]: TF from map to base_link is available. Nav2 should be ready.
+[INFO] [nav2_waypoint_manager_executor]: Execute mode enabled. Starting navigation...
+[INFO] [nav2_waypoint_manager_executor]: Waiting for Nav2 (bt_navigator) to become active before sending goals...
+[INFO] [nav2_waypoint_manager_executor]: Nav2 (bt_navigator) is active (waited 3.2 s).
 [INFO] [nav2_waypoint_manager_executor]: Waiting for Nav2 action server...
 [INFO] [nav2_waypoint_manager_executor]: Sending goal for waypoint 0...
 [INFO] [nav2_waypoint_manager_executor]: Goal accepted. Starting custom arrival check...
@@ -236,9 +236,12 @@ Nav2システムおよびアクションサーバーの準備が完全に完了�
 反対に、うまくいかないときは次のように#tsuyo[同じ内容が繰り返し表示され続けます]。
 これは異常です。@err-nav2-timeout から順に確認してください。
 
-#console(title: "起動に失敗して繰り返しているときの端末")[```
-エラー: Nav2の起動確認がタイムアウトしました。現在の状態: unconfigured
-エラー: Nav2の起動に失敗しました。再試行します...
+#console(title: "Nav2 の起動に失敗して繰り返しているときの端末")[```
+[INFO] [nav2_waypoint_manager_executor]: Nav2 (bt_navigator) is not active yet (unconfigured). Waiting...
+[ERROR] [nav2_waypoint_manager_executor]: Nav2 (bt_navigator) did not become active within 20 s. Shutting down.
+エラー: waypoint_managerが異常終了しました。ノードの終了後に再試行します...
+ノードの終了を待っています...
+ノードの終了を確認しました (4 秒)。2 秒待って次へ進みます。
 ----------------------------------------------------
 マップの処理を開始します: toyonaka
 ----------------------------------------------------
@@ -276,7 +279,7 @@ map_file,waypoint_file,nav_type,interval
   #warn[
     `NAVTYPE` で `multi_map` を選んだときの `CSVファイル` の一覧には、
     #tsuyo[1 行目がこの見出しと完全に一致する CSV だけ]が表示されます。
-    地図作成コンフィグ（`option_name,value,default` で始まる CSV）は
+    地図作成コンフィグ（`オプション,指定値,デフォルト値` で始まる CSV）は
     別の種類のファイルなので、ここには出てきません。
     一覧に出てこない場合は @err-nav-no-csv を参照してください。
   ]

@@ -6,13 +6,12 @@
 
 == 動作の説明
 「データ取得」ボタンをクリックすると、画面が遷移し、「センサデータの記録が開始されました」と表示されます。すると、@im8 に示すターミナルと「ロボットプログラム停止用ポップアップ」#footnote[万が一ROSノードやモータドライバが起動した状態のままウェブGUIが無効化された場合は、@sub15 のポップアップを使用することで、ROSノードとモータドライバを停止させてください。]が起動し、RSFのROSノードとモータドライバが起動します。ターミナルはすぐに最小化されます。
-GUIはメイン画面に戻り、「現在のモード」が「手動操作モード」に変わります。この際 @sub10 のように、メイン画面のボタンの内、誤動作防止のため「データ取得」、「マッピング」、「自律走行」、「ファイル管理」ボタンが無効化され、「ロボット停止」ボタンと「Map Viewer」のみが有効化されます。
+GUIはメイン画面に戻り、「現在のモード」が「手動操作モード」に変わります。この際、メイン画面のボタンの内、誤動作防止のため「データ取得」、「マッピング」、「自律走行」、「ファイル管理」ボタンが灰色になって無効化され、「ロボット停止」、「Map Viewer」、「障害物検出設定」のボタンだけが押せる状態になります（@tab-gui-modes）。
 
 #figure(
   grid(
     columns: (1fr, 1fr),
     gutter: 10pt,
-    [#figure(image("img/10.png", width: 90%), caption: [手動操作モード起動後のメイン画面]) <sub10>],
     [#figure(image("img/11.png", width: 95%), caption: [メイン画面の起動ターミナル(モータドライバの起動)]) <sub11>],
     [#figure(image("img/12.png", width: 95%), caption: [モータドライバの起動ターミナル]) <sub12>],
     [#figure(image("img/13.png", width: 80%), caption: [その他ターミナル]) <sub13>],
@@ -462,8 +461,8 @@ Vizanti 側の画面の詳細は @subsec-vizanti-ui を参照してください�
     grid(
       columns: (1fr, 1fr),
       gutter: 10pt,
-      [#figure(image("img/17.png", width: 100%), caption: [データ取得ボタンの位置]) <sub17>],
-      [#figure(image("img/18.png", width: 100%), caption: [Vizantiの起動ボタンの位置]) <sub18>],
+      [#figure(image("img/17.png", width: 65%), caption: [データ取得ボタンの位置]) <sub17>],
+      [#figure(image("img/18.png", width: 65%), caption: [Vizantiの起動ボタンの位置]) <sub18>],
     ),
     caption: [手動操作モードで扱うボタンの位置],
   ) <im10>
@@ -539,7 +538,9 @@ Vizanti 側の画面の詳細は @subsec-vizanti-ui を参照してください�
   その後、GUI は @sub3 の「現在のモード」が「停止モード」となります。
 
 + 最後に、記録された rosbag のフォルダができているかを確認します。
-  「ファイル管理」画面のファイル選択、または次のコマンドで確認できます。
+  マッピングの「ROS Bag ブラウザ」（メイン画面の #btn[マッピング] → #btn[p2o]）の一覧、または次のコマンドで確認できます。
+  「ファイル管理」画面には rosbag は表示されません。
+  一覧から選んで進むと、記録されたトピックの件数や周波数も確かめられます（@subsec-mapping-check）。
 
   #terminal[```bash
 ls -lt ~/colcon_ws/src/hokuyo_navigation2/hokuyo_navigation2/rosbag/ | head
